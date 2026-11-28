@@ -15,6 +15,7 @@ import { fetchRace, parseRoom, type RacetimeRace, type RacetimeRunner } from "@/
 import { QUAD_LAYOUT, TRIO_LAYOUT } from "@/lib/quad"
 import { BOSSES, ITEMS, LINKABLE_ITEM, linkedSpellId } from "@/lib/tracker-catalog"
 import { ItemIcon } from "@/components/item-icon"
+import { persistViewChange, savedViewFor } from "@/lib/channel-views"
 import { ARCADE_WINDOWS, createVodConfig, restoreVodConfig, hasSource, resolveVodLayouts, VOD_WINDOWS, type VodConfig, type VodSide } from "@/lib/vod"
 import { ArcadeDecor } from "@/components/arcade-decor"
 import { useFitFontSize } from "@/lib/use-fit-font"
@@ -266,7 +267,21 @@ export default function StreamOverlay() {
   const vodRefs = { left: leftVodRef, right: rightVodRef }
 
   function updateVod(side: VodSide, patch: Partial<VodConfig>) {
-    setVods((prev) => ({ ...prev, [side]: { ...prev[side], ...patch } }))
+    setVods((prev) => ({ ...prev, [side]: { ...prev[side], ...patch, ...(patch.channel && patch.channel !== prev[side].channel ? savedViewFor(patch.channel) : {}) } }))
+  }
+  // Saves each player's framing per channel when the user changes it (2 player; the quad overlay reports its own)
+  const lastVodsRef = useRef<{ left?: VodConfig; right?: VodConfig }>({})
+  useEffect(() => {
+    if (!hydratedRef.current) return
+    persistViewChange(lastVodsRef.current.left, vods.left)
+    persistViewChange(lastVodsRef.current.right, vods.right)
+    lastVodsRef.current = vods
+  }, [vods])
+  const lastQuadVodsRef = useRef<VodConfig[]>([])
+  function onQuadVodsChange(next: VodConfig[]) {
+    next.forEach((config, i) => persistViewChange(lastQuadVodsRef.current[i], config))
+    lastQuadVodsRef.current = next
+    setQuadVods(next)
   }
 
   function playBothVods() {
@@ -523,6 +538,7 @@ export default function StreamOverlay() {
             channel,
             startSeconds: 0,
             loadKey: prev[side].loadKey + 1,
+            ...savedViewFor(channel),
           },
         }))
       })
@@ -1587,7 +1603,7 @@ export default function StreamOverlay() {
             placements={placements}
             onNamesChange={setQuadNames}
             initial={restoredQuadRef.current?.count === runnerCount ? restoredQuadRef.current : undefined}
-            onVodsChange={setQuadVods}
+            onVodsChange={onQuadVodsChange}
             notDefeated={quadNotDefeated}
             notCollected={quadNotCollected}
             onToggleBoss={toggleQuadBoss}

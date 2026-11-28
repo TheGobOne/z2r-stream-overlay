@@ -12,6 +12,7 @@ import { useFitFontSize } from "@/lib/use-fit-font"
 import { PlaceBadge, type Placements } from "@/components/place-badge"
 import { createVodConfig, hasSource, type VodConfig, type WindowRect } from "@/lib/vod"
 import { QUAD_TRACKER_WIDTH,betterArrangement, resolveQuadLayouts, type GridLayout } from "@/lib/quad"
+import { savedViewFor } from "@/lib/channel-views"
 import "./four-player-overlay.css"
 import dynamic from "next/dynamic"
 
@@ -160,7 +161,7 @@ export const FourPlayerOverlay = forwardRef<QuadOverlayHandle, Props>(function F
   const playerRefs = [ref0, ref1, ref2, ref3].slice(0, count)
 
   function updateVod(index: number, patch: Partial<VodConfig>) {
-    setVods((prev) => prev.map((config, i) => (i === index ? { ...config, ...patch } : config)))
+    setVods((prev) => prev.map((config, i) => (i === index ? { ...config, ...patch, ...(patch.channel && patch.channel !== config.channel ? savedViewFor(patch.channel) : {}) } : config)))
   }
 
   function playAll() {
@@ -185,7 +186,7 @@ export const FourPlayerOverlay = forwardRef<QuadOverlayHandle, Props>(function F
       prev.map((config, i) => {
         const channel = runners[i]?.channel
         if (!channel) return config
-        return { ...config, url: `https://twitch.tv/${channel}`, platform: "twitch", videoId: null, channel, startSeconds: 0, loadKey: config.loadKey + 1 }
+        return { ...config, url: `https://twitch.tv/${channel}`, platform: "twitch", videoId: null, channel, startSeconds: 0, loadKey: config.loadKey + 1, ...savedViewFor(channel) }
       }),
     )
   }
