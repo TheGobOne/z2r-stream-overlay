@@ -52,7 +52,7 @@ export function SeriesTools({ names, wins, bestOf, onBestOfChange, onChange, onR
             New series (scores to 0)
           </button>
         </div>
-        <p className="tools-hint">
+        <p className="tools-hint tools-note">
           Clear overlay keeps the score between games. With a racetime room linked, the runner who finishes 1st gets a win automatically, once per room. Squares show on each name plate. Best of 1 hides them.
         </p>
       </div>

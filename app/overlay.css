@@ -1139,27 +1139,75 @@ body:has(.vod-crop-backdrop) .vod-audio {
 .tools-header { display: flex; flex-direction: column; gap: 6px; }
 
 /* Booth: program monitor and timer stay pinned left, controls scroll on the right */
-.tools.booth { height: 100vh; min-height: 0; overflow: hidden; }
-.booth-toolbar { display: flex; justify-content: flex-end; margin: -28px 0 0; }
-.booth-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(360px, 1fr); gap: 20px; }
+.tools.booth { height: 100vh; min-height: 0; overflow-x: hidden; overflow-y: auto; }
+.booth-toolbar { display: flex; justify-content: flex-end; gap: 8px; margin: -28px 0 0; }
+.booth-area { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
+/* A panel dragged over a player must reach the column, not the iframe */
+.booth-area.dragging iframe { pointer-events: none; }
+.booth-deck { position: relative; flex: none; display: flex; gap: 14px; max-height: 60vh; }
+.booth-deck > .booth-column { flex: 1 1 0; min-height: 40px; }
+.booth-deck > .booth-column.empty { box-sizing: border-box; padding: 0; border: 2px dashed #55557A; }
+.booth-deck:not(.all-empty) > .booth-column.empty { flex: 0 0 40px; }
+.booth-deck > .booth-column.empty.drop-end { border-color: #30E0FF; }
+.booth-deck.all-empty > .booth-column:not(:first-child) { display: none; }
+/* Empty columns are drop targets, so they only show during a drag */
+.booth-area:not(.dragging) .booth-deck:not(.all-empty) > .booth-column.empty { display: none; }
+.booth-grid > .booth-column.empty { box-sizing: border-box; border: 2px dashed #55557A; }
+.booth-deck-hint { position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #8A8AA8; pointer-events: none; }
+.booth-grid { flex: 1; min-height: 240px; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(360px, 1fr); gap: 20px; }
 .booth-column { display: flex; flex-direction: column; gap: 14px; min-width: 0; min-height: 0; overflow-y: auto; padding: 0 6px 24px 0; }
-.booth-panel { display: flex; flex-direction: column; flex: none; }
+.booth-panel-host { flex: none; }
+.booth-panel { display: flex; flex-direction: column; }
+.booth-panel.drop-before { border-top: 6px solid #30E0FF; }
 .booth-panel.dragging { opacity: 0.4; }
 .booth-panel-head { display: flex; align-items: center; gap: 8px; padding: 4px 8px; background: #14142a; border: 2px solid #55557A; cursor: grab; }
 .booth-panel:not(.collapsed) > .booth-panel-head { border-bottom: 0; }
 .booth-panel-head:active { cursor: grabbing; }
 .booth-panel-title { margin: 0; flex: 1; font-size: 11px; letter-spacing: 2px; color: #FFE040; text-transform: uppercase; }
 /* The pixel font sits low in its line box; the extra bottom padding lifts the glyph to the middle of the button */
-.booth-panel-grip, .booth-panel-toggle { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; font: inherit; font-size: 12px; line-height: 1; min-width: 28px; padding: 6px 4px 12px; background: #000; color: #8A8AA8; border: 2px solid #55557A; cursor: pointer; }
+.booth-panel-grip, .booth-panel-pin, .booth-panel-toggle { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; font: inherit; font-size: 12px; line-height: 1; min-width: 28px; padding: 6px 4px 12px; background: #000; color: #8A8AA8; border: 2px solid #55557A; cursor: pointer; }
 .booth-panel-grip { cursor: grab; letter-spacing: 1px; }
-.booth-panel-grip:hover, .booth-panel-toggle:hover { color: #000; background: #30E0FF; border-color: #30E0FF; }
-.booth-panel-grip:focus-visible, .booth-panel-toggle:focus-visible { outline: 2px solid #FF4040; outline-offset: 2px; }
+.booth-panel-grip:hover, .booth-panel-pin:hover, .booth-panel-toggle:hover { color: #000; background: #30E0FF; border-color: #30E0FF; }
+.booth-panel-grip:focus-visible, .booth-panel-pin:focus-visible, .booth-panel-toggle:focus-visible { outline: 2px solid #FF4040; outline-offset: 2px; }
 .booth-panel-body[hidden] { display: none; }
 .booth-panel-body > .tools-card { margin: 0; }
 .booth-panel-body .tools-card-title:not(.tools-card-title-sub) { display: none; }
-.booth-drop-marker { height: 6px; flex: none; background: #30E0FF; }
+.booth-column.drop-end::after { content: ""; height: 6px; flex: none; background: #30E0FF; }
+.tools-music-player { display: block; width: 100%; height: 352px; margin-top: 10px; border: 0; }
+.tools-music { position: relative; }
+/* The YouTube player stays loaded, out of view: only its sound is wanted */
+.tools-music-engine { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); pointer-events: none; }
+.tools-music-track { margin: 0; font-size: 12px; line-height: 1.6; color: #fff; overflow-wrap: anywhere; }
+.tools-volume { display: flex; align-items: center; gap: 10px; }
+.tools-music-slider, .tools-volume-rows { display: none; }
+.tools-knob { position: relative; flex: none; box-sizing: border-box; width: 64px; height: 64px; border: 3px solid #30E0FF; border-radius: 50%; background: #14142a; cursor: ns-resize; touch-action: none; transform: rotate(var(--turn)); }
+.tools-knob::after { content: ""; position: absolute; left: 50%; top: 4px; width: 4px; height: 22px; margin-left: -2px; background: #FFE040; }
+.tools-knob:focus-visible { outline: 2px solid #FFE040; outline-offset: 3px; }
+/* The booth: thin headers whose buttons appear on hover or keyboard focus, no descriptions, plain boxes */
+.booth-deck .booth-panel-head { gap: 6px; padding: 0 4px; background: transparent; border-width: 2px 2px 0; }
+.booth-deck .booth-panel-title { padding: 4px 0 8px; font-size: 9px; color: #8A8AA8; }
+.booth-deck .booth-panel-head button { min-width: 22px; padding: 2px 4px 6px; font-size: 10px; border-color: transparent; background: transparent; opacity: 0; }
+.booth-deck .booth-panel:hover .booth-panel-head button, .booth-deck .booth-panel-head:focus-within button { opacity: 1; }
+.booth-deck .booth-panel-head button:hover { color: #000; background: #30E0FF; border-color: #30E0FF; }
+.booth-deck .booth-panel-body { border: 2px solid #55557A; border-top: 0; background: #000; }
+.booth-deck .booth-panel.collapsed .booth-panel-head { border-width: 2px; }
+.booth-deck .tools-card { gap: 10px; padding: 10px 12px; clip-path: none; box-shadow: none; }
+.booth-deck .booth-timer { border: 0; padding: 8px 12px; }
+.booth-deck .tools-note, .booth-deck .vod-hint { display: none; }
+/* Music: the link box only shows while there is no playlist to control */
+.booth-deck .tools-music-form.loaded, .booth-deck .tools-knob { display: none; }
+.booth-deck .tools-music-slider { display: block; }
+.booth-deck .tools-music-player { height: 152px; margin-top: 0; }
+/* Video and volume: the sound controls only */
+.booth-deck .tools-tabs, .booth-deck .tools-player-detail { display: none; }
+.booth-deck .tools-volume-rows { display: flex; flex-direction: column; gap: 8px; }
+.tools-volume-name { flex: 0 1 120px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: #FFE040; }
+.booth-deck .tools-volume .vod-range { min-width: 60px; }
+/* Mute and Unmute differ in width; a fixed width keeps every player's slider the same length */
+.tools-volume-rows .vod-btn { min-width: 84px; }
 .booth-monitor { display: flex; flex-direction: column; gap: 10px; }
 .booth-monitor-screen { position: relative; aspect-ratio: 1456 / 816; max-height: calc(100vh - 260px); background: #000; border: 2px solid #55557A; }
+.booth-deck .booth-monitor-screen { max-height: calc(60vh - 160px); }
 .booth-monitor-screen video { display: block; width: 100%; height: 100%; object-fit: contain; }
 .booth-monitor-empty { position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; color: #8A8AA8; font-size: 12px; }
 .booth-monitor-live { position: absolute; top: 8px; left: 8px; padding: 3px 8px; background: #FF4040; color: #000; font-size: 11px; letter-spacing: 1px; }
@@ -1175,6 +1223,9 @@ body:has(.vod-crop-backdrop) .vod-audio {
   .tools.booth { height: auto; overflow: visible; }
   .booth-grid { grid-template-columns: minmax(0, 1fr); }
   .booth-column { overflow: visible; padding-bottom: 0; }
+  .booth-deck { flex-direction: column; max-height: none; }
+  .booth-deck > .booth-column, .booth-deck:not(.all-empty) > .booth-column.empty { flex: none; }
+  .booth-deck > .booth-column.empty { min-height: 32px; }
   /* Stacked on a narrow window: one spacing between the two columns, not the grid gap plus the bottom padding */
   .booth-grid { gap: 0; }
   .booth-column-left { margin-bottom: 14px; }

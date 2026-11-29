@@ -121,7 +121,7 @@ export function TrackerTools({
         Bosses and items
       </h2>
       {controls(inPopout)}
-      <p className="tools-hint">Badges set here show on the overlay. Right-click a boss or item: pick a badge. Middle-click: clear badge.</p>
+      <p className="tools-hint tools-note">Badges set here show on the overlay. Right-click a boss or item: pick a badge. Middle-click: clear badge.</p>
 
       <div className="tools-tracker-rows">
       <div className="tools-tracker-row tools-tracker-row-bosses" role="group" aria-label="Master boss set">

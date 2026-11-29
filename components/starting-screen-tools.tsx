@@ -134,8 +134,8 @@ export function StartingScreenTools({ quad, runnerNames, shareCode, sharing, onS
             {copied ? "Copied" : "Copy OBS link"}
           </button>
         </div>
-        <p className="tools-hint">Add as a browser source in your OBS</p>
-        <p className="tools-hint">Edits show up there live while this overlay is open. Copying the link also turns on Remote trackers sharing, which carries them.</p>
+        <p className="tools-hint tools-note">Add as a browser source in your OBS</p>
+        <p className="tools-hint tools-note">Edits show up there live while this overlay is open. Copying the link also turns on Remote trackers sharing, which carries them.</p>
       </div>
     </section>
   )

@@ -1,70 +1,90 @@
 "use client"
 
 import { createPortal } from "react-dom"
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react"
 
 const STORAGE_KEY = "z2r-booth-layout"
 
 export type BoothPanelDef = { id: string; title: string; node: ReactNode }
-type Column = "left" | "right"
-type Layout = { left: string[]; right: string[]; collapsed: string[] }
+
+/** The booth is the area across the top; the two columns sit under it. */
+const BOOTH = ["booth1", "booth2", "booth3"] as const
+const COLUMNS = ["left", "right"] as const
+const ZONES = [...BOOTH, ...COLUMNS] as const
+type Zone = (typeof ZONES)[number]
+type Layout = Record<Zone, string[]> & { collapsed: string[] }
+/** moveBefore moves a node without reloading its iframes. Not in this TypeScript's DOM types yet. */
+type Movable = HTMLElement & { moveBefore?: (node: Node, child: Node | null) => void }
+
+const PANEL_GAP = 14
+const MIN_BOOTH_COLUMN = 360
 
 /** Where each panel starts, and the order new panels fall back to. */
 const DEFAULT_LAYOUT: Layout = {
+  booth1: [],
+  booth2: [],
+  booth3: [],
   left: ["monitor", "timer"],
-  right: ["setup", "series", "racetime", "remote", "trackers", "videos", "chat", "starting", "clear"],
+  right: ["setup", "series", "racetime", "remote", "trackers", "videos", "chat", "starting", "music", "clear"],
   collapsed: [],
 }
 
-function readLayout(ids: string[]): Layout {
+function homeColumn(id: string) {
+  return DEFAULT_LAYOUT.left.includes(id) ? "left" : "right"
+}
+
+/** A saved layout with unknown and repeated ids dropped. An empty object gives the default layout. */
+function buildLayout(saved: Partial<Layout>, ids: string[]): Layout {
   const known = new Set(ids)
-  let saved: Partial<Layout> = {}
-  try {
-    saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}") ?? {}
-  } catch {
-    saved = {}
-  }
   const seen = new Set<string>()
-  const clean = (list: unknown, fallback: string[]) =>
-    (Array.isArray(list) ? list : fallback).filter((id): id is string => {
+  const layout: Layout = { booth1: [], booth2: [], booth3: [], left: [], right: [], collapsed: [] }
+  for (const zone of ZONES) {
+    const list: unknown = saved[zone]
+    layout[zone] = (Array.isArray(list) ? list : DEFAULT_LAYOUT[zone]).filter((id): id is string => {
       if (typeof id !== "string" || !known.has(id) || seen.has(id)) return false
       seen.add(id)
       return true
     })
-  const left = clean(saved.left, DEFAULT_LAYOUT.left)
-  const right = clean(saved.right, DEFAULT_LAYOUT.right)
+  }
   // Panels added after the layout was saved (or missing from it) go to the end of their default column
-  for (const id of ids) {
-    if (seen.has(id)) continue
-    ;(DEFAULT_LAYOUT.left.includes(id) ? left : right).push(id)
-  }
-  const collapsed = Array.isArray(saved.collapsed) ? saved.collapsed.filter((id) => known.has(id)) : []
-  return { left, right, collapsed }
+  for (const id of ids) if (!seen.has(id)) layout[homeColumn(id)].push(id)
+  layout.collapsed = Array.isArray(saved.collapsed) ? saved.collapsed.filter((id) => known.has(id)) : []
+  return layout
 }
 
-function readDefault(ids: string[]): Layout {
-  const known = new Set(ids)
-  return {
-    left: DEFAULT_LAYOUT.left.filter((id) => known.has(id)),
-    right: [...DEFAULT_LAYOUT.right.filter((id) => known.has(id)), ...ids.filter((id) => !DEFAULT_LAYOUT.left.includes(id) && !DEFAULT_LAYOUT.right.includes(id))],
-    collapsed: [],
+function readLayout(ids: string[]): Layout {
+  try {
+    return buildLayout(JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}") ?? {}, ids)
+  } catch {
+    return buildLayout({}, ids)
   }
 }
 
-function moveTo(layout: Layout, id: string, column: Column, index: number): Layout {
-  const left = layout.left.filter((p) => p !== id)
-  const right = layout.right.filter((p) => p !== id)
-  const target = column === "left" ? left : right
-  target.splice(Math.max(0, Math.min(index, target.length)), 0, id)
-  return { ...layout, left, right }
+function moveTo(layout: Layout, id: string, zone: Zone, index: number): Layout {
+  const next = { ...layout }
+  for (const z of ZONES) next[z] = layout[z].filter((p) => p !== id)
+  next[zone].splice(Math.max(0, Math.min(index, next[zone].length)), 0, id)
+  return next
+}
+
+/** Tallest first, each into whichever booth column is shortest so far. */
+function arrangeBooth(layout: Layout, count: number, heightOf: (id: string) => number): Layout {
+  const next: Layout = { ...layout, booth1: [], booth2: [], booth3: [] }
+  const totals = Array<number>(count).fill(0)
+  for (const id of BOOTH.flatMap((z) => layout[z]).sort((a, b) => heightOf(b) - heightOf(a))) {
+    const column = totals.indexOf(Math.min(...totals))
+    next[BOOTH[column]].push(id)
+    totals[column] += heightOf(id) + PANEL_GAP
+  }
+  return next
 }
 
 /**
- * Two columns of panels. Panels drag between and within columns, collapse to their header,
- * and the arrangement is saved in this browser's localStorage (one layout per booth machine).
- * Collapsed panels stay mounted but hidden, so the live preview keeps running. Each panel's content
- * renders into its own long-lived host element that moves with the panel, so dragging a panel to the
- * other column keeps its state too (a screen capture, a crop in progress).
+ * A booth area across the top (up to three columns) over two columns of panels. Panels drag between and
+ * within all of them, collapse to their header, and the arrangement is saved in this browser's
+ * localStorage (one layout per booth machine). Collapsed panels stay mounted but hidden, so the live
+ * preview keeps running. Each panel renders into its own long-lived host element, which is what moves,
+ * so a panel keeps its state (a screen capture, a crop in progress, a playing playlist).
  */
 export function BoothLayout({ panels }: { panels: BoothPanelDef[] }) {
   const ids = panels.map((p) => p.id)
@@ -72,13 +92,14 @@ export function BoothLayout({ panels }: { panels: BoothPanelDef[] }) {
   const [layout, setLayout] = useState<Layout>(DEFAULT_LAYOUT)
   const [loaded, setLoaded] = useState(false)
   const [dragId, setDragId] = useState<string | null>(null)
-  const [drop, setDrop] = useState<{ column: Column; index: number } | null>(null)
-  const columns = useRef<Record<Column, HTMLDivElement | null>>({ left: null, right: null })
+  const [drop, setDrop] = useState<{ zone: Zone; index: number } | null>(null)
+  const zones = useRef<Partial<Record<Zone, HTMLDivElement | null>>>({})
+  const boothRef = useRef<HTMLDivElement>(null)
   const [hosts, setHosts] = useState<Record<string, HTMLDivElement>>({})
 
   // One host per panel, created in the document this layout renders into (the tools popup)
   useLayoutEffect(() => {
-    const doc = columns.current.left?.ownerDocument
+    const doc = boothRef.current?.ownerDocument
     if (!doc) return
     setHosts((prev) => {
       const missing = ids.filter((id) => !prev[id] || prev[id].ownerDocument !== doc)
@@ -94,12 +115,30 @@ export function BoothLayout({ panels }: { panels: BoothPanelDef[] }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idsKey])
 
-  // Before paint, so the popup never shows the default arrangement first (moving a panel reloads iframes)
+  // Before paint, so the popup never shows the default arrangement first
   useLayoutEffect(() => {
     setLayout(readLayout(ids))
     setLoaded(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idsKey])
+
+  // The zones have no React children; the hosts are placed by hand so they are moved, not re-created
+  useLayoutEffect(() => {
+    if (!loaded) return
+    const placed = ZONES.map((zone) => {
+      const el = zones.current[zone] as Movable | null | undefined
+      const list = layout[zone].map((id) => hosts[id]).filter(Boolean)
+      list.forEach((host, i) => {
+        const at = el?.children[i] ?? null
+        if (!el || at === host) return
+        if (el.moveBefore && host.isConnected) el.moveBefore(host, at)
+        else el.insertBefore(host, at)
+      })
+      return { el, count: list.length }
+    })
+    // Only after every zone is filled, so a host on its way to a later zone is never detached
+    for (const { el, count } of placed) while (el && el.children.length > count) el.lastElementChild?.remove()
+  })
 
   useEffect(() => {
     if (!loaded) return
@@ -110,7 +149,7 @@ export function BoothLayout({ panels }: { panels: BoothPanelDef[] }) {
     }
   }, [layout, loaded])
 
-  const byId = new Map(panels.map((p) => [p.id, p]))
+  const boothCount = BOOTH.reduce((n, z) => n + layout[z].length, 0)
 
   const toggle = (id: string) =>
     setLayout((prev) => ({
@@ -118,34 +157,32 @@ export function BoothLayout({ panels }: { panels: BoothPanelDef[] }) {
       collapsed: prev.collapsed.includes(id) ? prev.collapsed.filter((c) => c !== id) : [...prev.collapsed, id],
     }))
 
-  const insertionIndex = useCallback((column: Column, clientY: number, skip: string | null) => {
-    const el = columns.current[column]
-    if (!el) return 0
-    const items = [...el.querySelectorAll<HTMLElement>(":scope > [data-panel-id]")].filter((n) => n.dataset.panelId !== skip)
-    let index = items.length
-    for (let i = 0; i < items.length; i++) {
-      const box = items[i].getBoundingClientRect()
-      if (clientY < box.top + box.height / 2) {
-        index = i
-        break
-      }
-    }
-    return index
-  }, [])
-
-  function onDragOver(column: Column, e: DragEvent) {
-    if (!dragId) return
-    e.preventDefault()
-    e.dataTransfer.dropEffect = "move"
-    const index = insertionIndex(column, e.clientY, dragId)
-    setDrop((prev) => (prev && prev.column === column && prev.index === index ? prev : { column, index }))
+  /** The zone under the pointer and where in it the dragged panel would land. */
+  function dropTarget(e: DragEvent) {
+    const el = (e.target as HTMLElement).closest?.<HTMLElement>("[data-zone]")
+    if (!el) return null
+    const items = [...el.querySelectorAll<HTMLElement>(":scope > .booth-panel-host > [data-panel-id]")].filter((n) => n.dataset.panelId !== dragId)
+    const at = items.findIndex((n) => {
+      const box = n.getBoundingClientRect()
+      return e.clientY < box.top + box.height / 2
+    })
+    return { zone: el.dataset.zone as Zone, index: at === -1 ? items.length : at }
   }
 
-  function onDrop(column: Column, e: DragEvent) {
+  function onDragOver(e: DragEvent) {
     if (!dragId) return
+    const target = dropTarget(e)
+    if (!target) return setDrop(null)
     e.preventDefault()
-    const index = insertionIndex(column, e.clientY, dragId)
-    setLayout((prev) => moveTo(prev, dragId, column, index))
+    e.dataTransfer.dropEffect = "move"
+    setDrop((prev) => (prev && prev.zone === target.zone && prev.index === target.index ? prev : target))
+  }
+
+  function onDrop(e: DragEvent) {
+    const target = dragId ? dropTarget(e) : null
+    if (!dragId || !target) return
+    e.preventDefault()
+    setLayout((prev) => moveTo(prev, dragId, target.zone, target.index))
     endDrag()
   }
 
@@ -154,112 +191,129 @@ export function BoothLayout({ panels }: { panels: BoothPanelDef[] }) {
     setDrop(null)
   }
 
-  function onKey(id: string, column: Column, e: KeyboardEvent) {
-    const list = layout[column]
-    const at = list.indexOf(id)
-    let next: ((prev: Layout) => Layout) | null = null
-    if (e.key === "ArrowUp" && at > 0) next = (prev) => moveTo(prev, id, column, at - 1)
-    else if (e.key === "ArrowDown" && at < list.length - 1) next = (prev) => moveTo(prev, id, column, at + 1)
-    else if (e.key === "ArrowLeft" && column === "right") next = (prev) => moveTo(prev, id, "left", prev.left.length)
-    else if (e.key === "ArrowRight" && column === "left") next = (prev) => moveTo(prev, id, "right", prev.right.length)
+  // A browser without moveBefore drops focus when the panel moves; put it back on the button that was used
+  function refocus(el: HTMLElement) {
+    el.ownerDocument.defaultView?.requestAnimationFrame(() => el.focus())
+  }
+
+  function onKey(id: string, zone: Zone, e: KeyboardEvent<HTMLButtonElement>) {
+    const at = layout[zone].indexOf(id)
+    const group: readonly Zone[] = (BOOTH as readonly Zone[]).includes(zone) ? BOOTH : COLUMNS
+    const side = e.key === "ArrowLeft" ? group[group.indexOf(zone) - 1] : e.key === "ArrowRight" ? group[group.indexOf(zone) + 1] : undefined
+    let next: Layout | null = null
+    if (e.key === "ArrowUp" && at > 0) next = moveTo(layout, id, zone, at - 1)
+    else if (e.key === "ArrowDown" && at < layout[zone].length - 1) next = moveTo(layout, id, zone, at + 1)
+    else if (side) next = moveTo(layout, id, side, layout[side].length)
     if (!next) return
     setLayout(next)
     e.preventDefault()
-    // The panel re-mounts in its new spot; hand focus back to its grip
-    const doc = (e.currentTarget as HTMLElement).ownerDocument
-    window.requestAnimationFrame(() => {
-      doc.querySelector<HTMLElement>(`[data-panel-id="${id}"] .booth-panel-grip`)?.focus()
-    })
+    refocus(e.currentTarget)
   }
 
-  function renderColumn(column: Column) {
-    const items = layout[column].map((id) => byId.get(id)).filter((p): p is BoothPanelDef => !!p)
-    const marker = <div key="drop-marker" className="booth-drop-marker" aria-hidden="true" />
-    const out: ReactNode[] = []
-    items.forEach((panel, i) => {
-      if (drop && drop.column === column && drop.index === i) out.push(marker)
-      const collapsed = layout.collapsed.includes(panel.id)
-      out.push(
-        <section
-          key={panel.id}
-          data-panel-id={panel.id}
-          className={`booth-panel${collapsed ? " collapsed" : ""}${dragId === panel.id ? " dragging" : ""}`}
+  /** Into the emptiest booth column, or back to the panel's own column. */
+  function pin(id: string, inBooth: boolean, button: HTMLElement) {
+    const zone = inBooth ? homeColumn(id) : [...BOOTH].sort((a, b) => layout[a].length - layout[b].length)[0]
+    setLayout(moveTo(layout, id, zone, layout[zone].length))
+    refocus(button)
+  }
+
+  function autoArrange() {
+    const width = boothRef.current?.clientWidth ?? 0
+    const count = Math.max(1, Math.min(BOOTH.length, boothCount, Math.floor(width / MIN_BOOTH_COLUMN)))
+    setLayout(arrangeBooth(layout, count, (id) => hosts[id]?.offsetHeight ?? 0))
+  }
+
+  function renderPanel(panel: BoothPanelDef) {
+    const zone = ZONES.find((z) => layout[z].includes(panel.id)) ?? homeColumn(panel.id)
+    const inBooth = (BOOTH as readonly Zone[]).includes(zone)
+    const collapsed = layout.collapsed.includes(panel.id)
+    const dropBefore = drop?.zone === zone && layout[zone].filter((id) => id !== dragId)[drop.index] === panel.id
+    return (
+      <section
+        data-panel-id={panel.id}
+        className={`booth-panel${collapsed ? " collapsed" : ""}${dragId === panel.id ? " dragging" : ""}${dropBefore ? " drop-before" : ""}`}
+      >
+        <header
+          className="booth-panel-head"
+          draggable
+          onDragStart={(e) => {
+            e.dataTransfer.effectAllowed = "move"
+            e.dataTransfer.setData("text/plain", panel.id)
+            const card = (e.currentTarget as HTMLElement).parentElement
+            if (card) e.dataTransfer.setDragImage(card, 12, 12)
+            // After this event: empty booth columns appear for the drag, and Chrome cancels a drag whose
+            // source moves while it is starting
+            e.currentTarget.ownerDocument.defaultView?.setTimeout(() => setDragId(panel.id), 0)
+          }}
+          onDragEnd={endDrag}
         >
-          <header
-            className="booth-panel-head"
-            draggable
-            onDragStart={(e) => {
-              e.dataTransfer.effectAllowed = "move"
-              e.dataTransfer.setData("text/plain", panel.id)
-              const card = (e.currentTarget as HTMLElement).parentElement
-              if (card) e.dataTransfer.setDragImage(card, 12, 12)
-              setDragId(panel.id)
-            }}
-            onDragEnd={endDrag}
+          <button
+            type="button"
+            className="booth-panel-grip"
+            aria-label={`Move ${panel.title}. Arrow keys move it.`}
+            title="Drag to move. Arrow keys also move it."
+            onKeyDown={(e) => onKey(panel.id, zone, e)}
           >
-            <button
-              type="button"
-              className="booth-panel-grip"
-              aria-label={`Move ${panel.title}. Arrow keys move it.`}
-              title="Drag to move. Arrow keys also move it."
-              onKeyDown={(e) => onKey(panel.id, column, e)}
-            >
-              ::
-            </button>
-            <h2 className="booth-panel-title">{panel.title}</h2>
-            <button
-              type="button"
-              className="booth-panel-toggle"
-              aria-expanded={!collapsed}
-              aria-label={`${collapsed ? "Expand" : "Collapse"} ${panel.title}`}
-              onClick={() => toggle(panel.id)}
-            >
-              {collapsed ? "+" : "-"}
-            </button>
-          </header>
-          <div
-            className="booth-panel-body"
-            hidden={collapsed}
-            ref={(el) => {
-              const host = hosts[panel.id]
-              if (el && host && host.parentElement !== el) el.appendChild(host)
-            }}
-          />
-        </section>,
-      )
-    })
-    if (drop && drop.column === column && drop.index >= items.length) out.push(marker)
-    return out
+            ::
+          </button>
+          <h2 className="booth-panel-title">{panel.title}</h2>
+          <button
+            type="button"
+            className="booth-panel-pin"
+            aria-label={inBooth ? `Move ${panel.title} out of the booth` : `Add ${panel.title} to the booth`}
+            onClick={(e) => pin(panel.id, inBooth, e.currentTarget)}
+          >
+            {inBooth ? "Unpin" : "Pin"}
+          </button>
+          <button
+            type="button"
+            className="booth-panel-toggle"
+            aria-expanded={!collapsed}
+            aria-label={`${collapsed ? "Expand" : "Collapse"} ${panel.title}`}
+            onClick={() => toggle(panel.id)}
+          >
+            {collapsed ? "+" : "-"}
+          </button>
+        </header>
+        <div className="booth-panel-body" hidden={collapsed}>
+          {panel.node}
+        </div>
+      </section>
+    )
+  }
+
+  function renderZone(zone: Zone) {
+    const others = layout[zone].filter((id) => id !== dragId)
+    return (
+      <div
+        key={zone}
+        data-zone={zone}
+        ref={(el) => {
+          zones.current[zone] = el
+        }}
+        className={`booth-column booth-column-${zone}${layout[zone].length === 0 ? " empty" : ""}${drop?.zone === zone && drop.index >= others.length ? " drop-end" : ""}`}
+      />
+    )
   }
 
   return (
     <>
-    <div className="booth-toolbar">
-      <button
-        type="button"
-        className="vod-btn"
-        onClick={() => setLayout({ ...readDefault(ids) })}
-        title="Put every panel back where it started"
-      >
-        Reset layout
-      </button>
-    </div>
-    {panels.map((panel) => (hosts[panel.id] ? createPortal(panel.node, hosts[panel.id], panel.id) : null))}
-    <div className="booth-grid">
-      {(["left", "right"] as const).map((column) => (
-        <div
-          key={column}
-          ref={(el) => {
-            columns.current[column] = el
-          }}
-          className={`booth-column booth-column-${column}`}
-          onDragOver={(e) => onDragOver(column, e)}
-          onDrop={(e) => onDrop(column, e)}
-        >
-          {renderColumn(column)}
+      <div className="booth-toolbar">
+        <button type="button" className="vod-btn" disabled={boothCount === 0} onClick={autoArrange} title="Fit the booth's panels into even columns">
+          Auto arrange
+        </button>
+        <button type="button" className="vod-btn" onClick={() => setLayout(buildLayout({}, ids))} title="Put every panel back where it started">
+          Reset layout
+        </button>
+      </div>
+      <div className={`booth-area${dragId ? " dragging" : ""}`} onDragOver={onDragOver} onDrop={onDrop}>
+        <div ref={boothRef} className={`booth-deck${boothCount === 0 ? " all-empty" : ""}`} role="group" aria-label="Booth">
+          {BOOTH.map(renderZone)}
+          {boothCount === 0 && <p className="booth-deck-hint">Drag panels here</p>}
         </div>
-      ))}
-    </div>
+        <div className="booth-grid">{COLUMNS.map(renderZone)}</div>
+        {panels.map((panel) => (hosts[panel.id] ? createPortal(renderPanel(panel), hosts[panel.id], panel.id) : null))}
+      </div>
     </>
   )
 }

@@ -7,6 +7,8 @@ type DisplayMediaOptions = DisplayMediaStreamOptions & {
   surfaceSwitching?: "include" | "exclude"
 }
 
+const PICK_HINT = "Pick the overlay tab or window to see what viewers see."
+
 /**
  * Live preview of what OBS captures. It shows a captured video of the overlay
  * window, so the VOD players only run once (in the overlay itself).
@@ -15,7 +17,7 @@ type DisplayMediaOptions = DisplayMediaStreamOptions & {
 export function ProgramMonitor({ win }: { win: Window }) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const [stream, setStream] = useState<MediaStream | null>(null)
-  const [status, setStatus] = useState("Pick the overlay tab or window to see what viewers see.")
+  const [status, setStatus] = useState(PICK_HINT)
 
   useEffect(() => {
     if (videoRef.current) videoRef.current.srcObject = stream
@@ -77,7 +79,7 @@ export function ProgramMonitor({ win }: { win: Window }) {
             Stop preview
           </button>
         )}
-        <p className="tools-hint booth-monitor-status">{status}</p>
+        <p className={`tools-hint booth-monitor-status${status === PICK_HINT ? " tools-note" : ""}`}>{status}</p>
       </div>
     </section>
   )

@@ -284,6 +284,52 @@ export function PlayerTools({
         Videos
       </h2>
       {notice}
+      {/* Pinned to the booth, only the sound controls show: one row for every player at once */}
+      <div className="tools-volume-rows">
+        {players.map((p, i) => {
+          const off = !(p.config.videoId || p.config.channel)
+          return (
+            <div key={i} className="tools-volume">
+              <span className="tools-volume-name" title={p.label}>
+                {p.label}
+              </span>
+              <input
+                type="range"
+                className="vod-range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={p.config.volume}
+                disabled={off}
+                aria-label={`${p.label} volume`}
+                onChange={(e) => p.onChange({ volume: Number(e.target.value) })}
+              />
+              <span className="vod-value">{Math.round(p.config.volume * 100)}%</span>
+              <button
+                type="button"
+                className={`vod-btn${p.config.muted ? " vod-btn-primary" : ""}`}
+                disabled={off}
+                aria-label={`${p.config.muted ? "Unmute" : "Mute"} ${p.label}`}
+                onClick={() => p.onChange({ muted: !p.config.muted })}
+              >
+                {p.config.muted ? "Unmute" : "Mute"}
+              </button>
+              {players.length > 1 && (
+                <button
+                  type="button"
+                  className="vod-btn"
+                  disabled={off}
+                  aria-label={`Use ${p.label}`}
+                  title="Unmute this runner and mute the others"
+                  onClick={() => players.forEach((other, n) => other.onChange({ muted: n !== i }))}
+                >
+                  Use
+                </button>
+              )}
+            </div>
+          )
+        })}
+      </div>
       <div className="tools-tabs" role="tablist" aria-label="Players">
         {players.map((p, i) => (
           <button
@@ -313,7 +359,7 @@ export function PlayerTools({
         ))}
       </div>
 
-      <div id={`${id}-tabpanel`} role="tabpanel" aria-labelledby={`${id}-tab-${index}`}>
+      <div id={`${id}-tabpanel`} className="tools-player-detail" role="tabpanel" aria-labelledby={`${id}-tab-${index}`}>
         {players.length > 1 && (
           <div className="vod-row" style={{ marginBottom: 12 }}>
             <button

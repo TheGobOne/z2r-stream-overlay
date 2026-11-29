@@ -27,6 +27,7 @@ import dynamic from "next/dynamic"
 // Tools-window panels: loaded only when the popup opens, so OBS sources (which never open it) skip them
 const ProgramMonitor = dynamic(() => import("@/components/program-monitor").then((m) => m.ProgramMonitor), { ssr: false })
 const BoothLayout = dynamic(() => import("@/components/booth-layout").then((m) => m.BoothLayout), { ssr: false })
+const MusicTools = dynamic(() => import("@/components/music-tools").then((m) => m.MusicTools), { ssr: false })
 const TrackerTools = dynamic(() => import("@/components/tracker-tools").then((m) => m.TrackerTools), { ssr: false })
 const RacetimeTools = dynamic(() => import("@/components/racetime-tools").then((m) => m.RacetimeTools), { ssr: false })
 const SeriesTools = dynamic(() => import("@/components/series-tools").then((m) => m.SeriesTools), { ssr: false })
@@ -2067,6 +2068,7 @@ export default function StreamOverlay() {
               />
                     ),
                   },
+                  { id: "music", title: "Music", node: <MusicTools /> },
                   {
                     id: "videos",
                     title: "Video and volume",

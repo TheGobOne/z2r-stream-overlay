@@ -85,8 +85,8 @@ export function ChatCommandsTools({
           <input type="checkbox" checked={everyone} onChange={(e) => onEveryone(e.target.checked)} />
           <span className="tools-hint">Anyone in chat can use commands (uncheck for you and mods only)</span>
         </label>
-        <p className="tools-hint">!2p palace 1 &nbsp; !1p hammer &nbsp; !hammer 4 &nbsp; !mk da &nbsp; !listen 1p</p>
-        <p className="tools-hint">
+        <p className="tools-hint tools-note">!2p palace 1 &nbsp; !1p hammer &nbsp; !hammer 4 &nbsp; !mk da &nbsp; !listen 1p</p>
+        <p className="tools-hint tools-note">
           Start with the player, 1p to 4p, then an item, a spell or a palace: !1p hammer, !3p jump, !2p palace 1 or !2p p1 (palace 1 to 7; gp is palace 7). A runner&apos;s name works in place of 1p to 4p, written without spaces, and 3 or more letters of it are enough if only one runner matches: !gob hammer. !hammer 4 sets where an item was found: palace 1 to 6 (3, p3 or palace 3), or RA RU SA MD NA DA NK OK W E MI DM. !fire jump links Fire with shield, jump, life, fairy, reflect, spell or thunder. Boss, item, location and Fire link commands undo when sent again. Names can be short: mk, wol, bird. The same boss, item or location command from several people counts once per 10 seconds, so a crowd doesn't flip it back and forth; you and mods can repeat it right away.
         </p>
         <p className="tools-hint">Sound vote</p>
@@ -122,10 +122,10 @@ export function ChatCommandsTools({
           value={lockMinutes}
           onChange={(e) => onLockMinutes(clampNumber(e.target.value, 1, 120, lockMinutes))}
         />
-        <p className="tools-hint">
+        <p className="tools-hint tools-note">
           Anyone in chat can start a vote with !listen, then vote with !listen 1p. The winner gets the sound and is locked in for the time above. Anyone can set a player's volume with !volume 1p 50. Only you and mods can use !sound 1p.
         </p>
-        <p className="tools-hint">While listening, the overlay shows these commands in place of commentary, tracking and race info.</p>
+        <p className="tools-hint tools-note">While listening, the overlay shows these commands in place of commentary, tracking and race info.</p>
         {log.length > 0 && (
           <ul className="tools-hint" aria-label="Recent commands">
             {log.map((entry) => (

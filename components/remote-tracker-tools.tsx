@@ -58,7 +58,7 @@ export function RemoteTrackerTools({ code, sharing, busy, error, count, onStart,
             Sharing. {count} tracker{count === 1 ? "" : "s"} connected. Link: {link}
           </p>
         )}
-        <p className="tools-hint">
+        <p className="tools-hint tools-note">
           Trackers open the link (or z2rrestream.app/track and type the code) and can mark items and bosses for every runner. Keep this overlay open while they track.
         </p>
       </div>
