@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, type FormEvent } from "react"
+import { createPortal } from "react-dom"
 import { YouTubeAudio } from "@/components/youtube-audio"
 import { parsePlaylist } from "@/lib/playlist"
 
@@ -15,7 +16,7 @@ function readLink() {
 }
 
 /** A YouTube playlist as sound only, or a Spotify one in Spotify's player. Only rendered in the tools window, never on the server. */
-export function MusicTools() {
+export function MusicTools({ compactSlot }: { compactSlot: HTMLElement | null }) {
   const [link, setLink] = useState(readLink)
   // The saved playlist loads with the window but stays silent until play is pressed
   const [embed, setEmbed] = useState(() => parsePlaylist(readLink()))
@@ -56,7 +57,7 @@ export function MusicTools() {
       <h2 id="tools-music-title" className="tools-card-title">
         Music
       </h2>
-      <form className={`vod-panel-section tools-music-form${embed ? " loaded" : ""}`} onSubmit={load}>
+      <form className="vod-panel-section" onSubmit={load}>
         <label className="vod-label" htmlFor="tools-music-link">
           Playlist or video links
         </label>
@@ -86,7 +87,7 @@ export function MusicTools() {
           </p>
         )}
       </form>
-      {embed?.service === "youtube" && <YouTubeAudio key={`${embed.list}-${loads}`} list={embed.list} />}
+      {embed?.service === "youtube" && <YouTubeAudio key={`${embed.list}-${loads}`} list={embed.list} compactSlot={compactSlot} />}
       {embed?.service === "spotify" && (
         <iframe
           key={embed.src}
@@ -97,6 +98,10 @@ export function MusicTools() {
           referrerPolicy="strict-origin-when-cross-origin"
         />
       )}
+      {/* Spotify's player cannot be shown twice, and moving it would restart it */}
+      {compactSlot &&
+        embed?.service !== "youtube" &&
+        createPortal(<p className="tools-hint">{embed ? "Spotify plays in the Music panel below." : "Load a playlist in the Music panel below."}</p>, compactSlot)}
       <p className="tools-hint tools-note">Viewers hear this if OBS captures this browser&apos;s sound. Copyrighted music can get a Twitch VOD muted.</p>
       {embed?.service === "spotify" && (
         <p className="tools-hint tools-note">Only 30-second previews? Log in to Spotify in this browser. The volume knob works with YouTube playlists only.</p>

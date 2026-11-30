@@ -131,6 +131,9 @@ export default function StreamOverlay() {
   const [toolsWin, setToolsWin] = useState<Window | null>(null)
   const [popupBlocked, setPopupBlocked] = useState(false)
   const [quadToolsSlot, setQuadToolsSlot] = useState<HTMLElement | null>(null)
+  // The booth copies of the pinned music and video panels, filled by those panels
+  const [musicSlot, setMusicSlot] = useState<HTMLElement | null>(null)
+  const [videoSlot, setVideoSlot] = useState<HTMLElement | null>(null)
 
   /** Opens (or focuses) the separate tools window; must run inside a click/key handler. */
   function showTools() {
@@ -1600,6 +1603,7 @@ export default function StreamOverlay() {
             onLinkToTimerChange={setLinkVodsToTimer}
             onSidePanelContextMenu={reopenSetup}
             toolsSlot={toolsWin ? quadToolsSlot : null}
+            compactToolsSlot={videoSlot}
             onRequestTools={showTools}
             placements={placements}
             onNamesChange={setQuadNames}
@@ -2068,15 +2072,17 @@ export default function StreamOverlay() {
               />
                     ),
                   },
-                  { id: "music", title: "Music", node: <MusicTools /> },
+                  { id: "music", title: "Music", node: <MusicTools compactSlot={musicSlot} />, compact: <div ref={setMusicSlot} className="tools-card" /> },
                   {
                     id: "videos",
                     title: "Video and volume",
+                    compact: <div ref={setVideoSlot} className="tools-card" />,
                     node: (
               <>
               {runnerCount === 2 ? (
                 <PlayerTools
                   id="duo-tools"
+                  compactSlot={videoSlot}
                   players={(["left", "right"] as const).map((side) => ({
                     label: duoLabel(side),
                     config: vods[side],

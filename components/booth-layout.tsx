@@ -5,7 +5,12 @@ import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type Keyb
 
 const STORAGE_KEY = "z2r-booth-layout"
 
-export type BoothPanelDef = { id: string; title: string; node: ReactNode }
+/** With `compact`, pinning adds those controls to the booth and the whole panel stays in its column. */
+export type BoothPanelDef = { id: string; title: string; node: ReactNode; compact?: ReactNode }
+
+/** Ends the layout id of the booth copy of a panel that has compact controls. */
+const PIN = "@pin"
+const baseId = (id: string) => id.replace(PIN, "")
 
 /** The booth is the area across the top; the two columns sit under it. */
 const BOOTH = ["booth1", "booth2", "booth3"] as const
@@ -34,17 +39,21 @@ function homeColumn(id: string) {
 }
 
 /** A saved layout with unknown and repeated ids dropped. An empty object gives the default layout. */
-function buildLayout(saved: Partial<Layout>, ids: string[]): Layout {
-  const known = new Set(ids)
+function buildLayout(saved: Partial<Layout>, ids: string[], compact: string[]): Layout {
+  const known = new Set([...ids, ...compact.map((id) => id + PIN)])
   const seen = new Set<string>()
   const layout: Layout = { booth1: [], booth2: [], booth3: [], left: [], right: [], collapsed: [] }
   for (const zone of ZONES) {
     const list: unknown = saved[zone]
-    layout[zone] = (Array.isArray(list) ? list : DEFAULT_LAYOUT[zone]).filter((id): id is string => {
-      if (typeof id !== "string" || !known.has(id) || seen.has(id)) return false
-      seen.add(id)
-      return true
-    })
+    const inBooth = (BOOTH as readonly Zone[]).includes(zone)
+    layout[zone] = (Array.isArray(list) ? list : DEFAULT_LAYOUT[zone])
+      // A layout saved when pinning moved the whole panel: the pin becomes the booth copy, the panel goes home
+      .map((id) => (inBooth && compact.includes(id) ? id + PIN : id))
+      .filter((id): id is string => {
+        if (typeof id !== "string" || !known.has(id) || seen.has(id) || (!inBooth && id.endsWith(PIN))) return false
+        seen.add(id)
+        return true
+      })
   }
   // Panels added after the layout was saved (or missing from it) go to the end of their default column
   for (const id of ids) if (!seen.has(id)) layout[homeColumn(id)].push(id)
@@ -52,11 +61,11 @@ function buildLayout(saved: Partial<Layout>, ids: string[]): Layout {
   return layout
 }
 
-function readLayout(ids: string[]): Layout {
+function readLayout(ids: string[], compact: string[]): Layout {
   try {
-    return buildLayout(JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}") ?? {}, ids)
+    return buildLayout(JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}") ?? {}, ids, compact)
   } catch {
-    return buildLayout({}, ids)
+    return buildLayout({}, ids, compact)
   }
 }
 
@@ -64,6 +73,12 @@ function moveTo(layout: Layout, id: string, zone: Zone, index: number): Layout {
   const next = { ...layout }
   for (const z of ZONES) next[z] = layout[z].filter((p) => p !== id)
   next[zone].splice(Math.max(0, Math.min(index, next[zone].length)), 0, id)
+  return next
+}
+
+function remove(layout: Layout, id: string): Layout {
+  const next = { ...layout }
+  for (const z of ZONES) next[z] = layout[z].filter((p) => p !== id)
   return next
 }
 
@@ -88,7 +103,9 @@ function arrangeBooth(layout: Layout, count: number, heightOf: (id: string) => n
  */
 export function BoothLayout({ panels }: { panels: BoothPanelDef[] }) {
   const ids = panels.map((p) => p.id)
-  const idsKey = ids.join("|")
+  const compact = panels.filter((p) => p.compact !== undefined).map((p) => p.id)
+  const hostIds = [...ids, ...compact.map((id) => id + PIN)]
+  const idsKey = hostIds.join("|")
   const [layout, setLayout] = useState<Layout>(DEFAULT_LAYOUT)
   const [loaded, setLoaded] = useState(false)
   const [dragId, setDragId] = useState<string | null>(null)
@@ -102,7 +119,7 @@ export function BoothLayout({ panels }: { panels: BoothPanelDef[] }) {
     const doc = boothRef.current?.ownerDocument
     if (!doc) return
     setHosts((prev) => {
-      const missing = ids.filter((id) => !prev[id] || prev[id].ownerDocument !== doc)
+      const missing = hostIds.filter((id) => !prev[id] || prev[id].ownerDocument !== doc)
       if (missing.length === 0) return prev
       const next = { ...prev }
       for (const id of missing) {
@@ -117,7 +134,7 @@ export function BoothLayout({ panels }: { panels: BoothPanelDef[] }) {
 
   // Before paint, so the popup never shows the default arrangement first
   useLayoutEffect(() => {
-    setLayout(readLayout(ids))
+    setLayout(readLayout(ids, compact))
     setLoaded(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idsKey])
@@ -157,11 +174,15 @@ export function BoothLayout({ panels }: { panels: BoothPanelDef[] }) {
       collapsed: prev.collapsed.includes(id) ? prev.collapsed.filter((c) => c !== id) : [...prev.collapsed, id],
     }))
 
+  /** The layout id a panel takes in a zone: a panel with compact controls puts its copy in the booth. */
+  const idIn = (id: string, zone: Zone) => (compact.includes(id) && (BOOTH as readonly Zone[]).includes(zone) ? id + PIN : id)
+
   /** The zone under the pointer and where in it the dragged panel would land. */
   function dropTarget(e: DragEvent) {
     const el = (e.target as HTMLElement).closest?.<HTMLElement>("[data-zone]")
     if (!el) return null
-    const items = [...el.querySelectorAll<HTMLElement>(":scope > .booth-panel-host > [data-panel-id]")].filter((n) => n.dataset.panelId !== dragId)
+    const moving = dragId && idIn(dragId, el.dataset.zone as Zone)
+    const items = [...el.querySelectorAll<HTMLElement>(":scope > .booth-panel-host > [data-layout-id]")].filter((n) => n.dataset.layoutId !== moving)
     const at = items.findIndex((n) => {
       const box = n.getBoundingClientRect()
       return e.clientY < box.top + box.height / 2
@@ -182,7 +203,9 @@ export function BoothLayout({ panels }: { panels: BoothPanelDef[] }) {
     const target = dragId ? dropTarget(e) : null
     if (!dragId || !target) return
     e.preventDefault()
-    setLayout((prev) => moveTo(prev, dragId, target.zone, target.index))
+    // A booth copy dropped on a column is just unpinned: its panel is already down there
+    const unpin = dragId.endsWith(PIN) && !(BOOTH as readonly Zone[]).includes(target.zone)
+    setLayout((prev) => (unpin ? remove(prev, dragId) : moveTo(prev, idIn(dragId, target.zone), target.zone, target.index)))
     endDrag()
   }
 
@@ -210,9 +233,17 @@ export function BoothLayout({ panels }: { panels: BoothPanelDef[] }) {
     refocus(e.currentTarget)
   }
 
-  /** Into the emptiest booth column, or back to the panel's own column. */
-  function pin(id: string, inBooth: boolean, button: HTMLElement) {
-    const zone = inBooth ? homeColumn(id) : [...BOOTH].sort((a, b) => layout[a].length - layout[b].length)[0]
+  /** Into the emptiest booth column, or out of the booth again. */
+  function pin(id: string, pinned: boolean, button: HTMLElement) {
+    const emptiest = [...BOOTH].sort((a, b) => layout[a].length - layout[b].length)[0]
+    if (compact.includes(baseId(id))) {
+      const copy = baseId(id) + PIN
+      setLayout(pinned ? remove(layout, copy) : moveTo(layout, copy, emptiest, layout[emptiest].length))
+      // Unpinning from the copy removes the button that was used
+      if (id !== copy) refocus(button)
+      return
+    }
+    const zone = pinned ? homeColumn(id) : emptiest
     setLayout(moveTo(layout, id, zone, layout[zone].length))
     refocus(button)
   }
@@ -224,13 +255,15 @@ export function BoothLayout({ panels }: { panels: BoothPanelDef[] }) {
   }
 
   function renderPanel(panel: BoothPanelDef) {
-    const zone = ZONES.find((z) => layout[z].includes(panel.id)) ?? homeColumn(panel.id)
+    const zone = ZONES.find((z) => layout[z].includes(panel.id)) ?? homeColumn(baseId(panel.id))
     const inBooth = (BOOTH as readonly Zone[]).includes(zone)
+    const pinned = inBooth || BOOTH.some((z) => layout[z].includes(panel.id + PIN))
     const collapsed = layout.collapsed.includes(panel.id)
     const dropBefore = drop?.zone === zone && layout[zone].filter((id) => id !== dragId)[drop.index] === panel.id
     return (
       <section
-        data-panel-id={panel.id}
+        data-panel-id={baseId(panel.id)}
+        data-layout-id={panel.id}
         className={`booth-panel${collapsed ? " collapsed" : ""}${dragId === panel.id ? " dragging" : ""}${dropBefore ? " drop-before" : ""}`}
       >
         <header
@@ -260,10 +293,10 @@ export function BoothLayout({ panels }: { panels: BoothPanelDef[] }) {
           <button
             type="button"
             className="booth-panel-pin"
-            aria-label={inBooth ? `Move ${panel.title} out of the booth` : `Add ${panel.title} to the booth`}
-            onClick={(e) => pin(panel.id, inBooth, e.currentTarget)}
+            aria-label={pinned ? `Move ${panel.title} out of the booth` : `Add ${panel.title} to the booth`}
+            onClick={(e) => pin(panel.id, pinned, e.currentTarget)}
           >
-            {inBooth ? "Unpin" : "Pin"}
+            {pinned ? "Unpin" : "Pin"}
           </button>
           <button
             type="button"
@@ -302,7 +335,7 @@ export function BoothLayout({ panels }: { panels: BoothPanelDef[] }) {
         <button type="button" className="vod-btn" disabled={boothCount === 0} onClick={autoArrange} title="Fit the booth's panels into even columns">
           Auto arrange
         </button>
-        <button type="button" className="vod-btn" onClick={() => setLayout(buildLayout({}, ids))} title="Put every panel back where it started">
+        <button type="button" className="vod-btn" onClick={() => setLayout(buildLayout({}, ids, compact))} title="Put every panel back where it started">
           Reset layout
         </button>
       </div>
@@ -312,7 +345,12 @@ export function BoothLayout({ panels }: { panels: BoothPanelDef[] }) {
           {boothCount === 0 && <p className="booth-deck-hint">Drag panels here</p>}
         </div>
         <div className="booth-grid">{COLUMNS.map(renderZone)}</div>
-        {panels.map((panel) => (hosts[panel.id] ? createPortal(renderPanel(panel), hosts[panel.id], panel.id) : null))}
+        {[
+          ...panels,
+          ...panels
+            .filter((p) => compact.includes(p.id) && BOOTH.some((z) => layout[z].includes(p.id + PIN)))
+            .map((p) => ({ id: p.id + PIN, title: p.title, node: p.compact })),
+        ].map((panel) => (hosts[panel.id] ? createPortal(renderPanel(panel), hosts[panel.id], panel.id) : null))}
       </div>
     </>
   )

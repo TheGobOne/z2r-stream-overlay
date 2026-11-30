@@ -57,6 +57,8 @@ type Props = {
   onSidePanelContextMenu: (e: React.MouseEvent) => void
   /** Slot in the tools window where this overlay's video controls render; null while it's closed. */
   toolsSlot: HTMLElement | null
+  /** The pinned copy of the video panel in the booth, for the sound controls. */
+  compactToolsSlot: HTMLElement | null
   /** Called from a right-click so the browser allows (re)opening the tools window. */
   onRequestTools: () => void
   placements: Placements
@@ -127,6 +129,7 @@ export const FourPlayerOverlay = forwardRef<QuadOverlayHandle, Props>(function F
     chatHelpInfo,
     onSidePanelContextMenu,
     toolsSlot,
+    compactToolsSlot,
     onRequestTools,
     placements,
     onNamesChange,
@@ -512,6 +515,7 @@ export const FourPlayerOverlay = forwardRef<QuadOverlayHandle, Props>(function F
         createPortal(
           <PlayerTools
             id="quad-tools"
+            compactSlot={compactToolsSlot}
             players={vods.map((config, i) => ({
               label: labelFor(i),
               config,

@@ -1145,9 +1145,10 @@ body:has(.vod-crop-backdrop) .vod-audio {
 /* A panel dragged over a player must reach the column, not the iframe */
 .booth-area.dragging iframe { pointer-events: none; }
 .booth-deck { position: relative; flex: none; display: flex; gap: 14px; max-height: 60vh; }
-.booth-deck > .booth-column { flex: 1 1 0; min-height: 40px; }
+.booth-deck > .booth-column { flex: 1000 1 0; min-height: 40px; }
 .booth-deck > .booth-column.empty { box-sizing: border-box; padding: 0; border: 2px dashed #55557A; }
-.booth-deck:not(.all-empty) > .booth-column.empty { flex: 0 0 40px; }
+/* A thin strip beside full-width columns (they grow 1000 times faster); all the spare room beside narrow ones */
+.booth-deck:not(.all-empty) > .booth-column.empty { flex: 1 0 40px; }
 .booth-deck > .booth-column.empty.drop-end { border-color: #30E0FF; }
 .booth-deck.all-empty > .booth-column:not(:first-child) { display: none; }
 /* Empty columns are drop targets, so they only show during a drag */
@@ -1179,7 +1180,7 @@ body:has(.vod-crop-backdrop) .vod-audio {
 .tools-music-engine { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); pointer-events: none; }
 .tools-music-track { margin: 0; font-size: 12px; line-height: 1.6; color: #fff; overflow-wrap: anywhere; }
 .tools-volume { display: flex; align-items: center; gap: 10px; }
-.tools-music-slider, .tools-volume-rows { display: none; }
+.tools-music-slider { display: none; }
 .tools-knob { position: relative; flex: none; box-sizing: border-box; width: 64px; height: 64px; border: 3px solid #30E0FF; border-radius: 50%; background: #14142a; cursor: ns-resize; touch-action: none; transform: rotate(var(--turn)); }
 .tools-knob::after { content: ""; position: absolute; left: 50%; top: 4px; width: 4px; height: 22px; margin-left: -2px; background: #FFE040; }
 .tools-knob:focus-visible { outline: 2px solid #FFE040; outline-offset: 3px; }
@@ -1194,17 +1195,14 @@ body:has(.vod-crop-backdrop) .vod-audio {
 .booth-deck .tools-card { gap: 10px; padding: 10px 12px; clip-path: none; box-shadow: none; }
 .booth-deck .booth-timer { border: 0; padding: 8px 12px; }
 .booth-deck .tools-note, .booth-deck .vod-hint { display: none; }
-/* Music: the link box only shows while there is no playlist to control */
-.booth-deck .tools-music-form.loaded, .booth-deck .tools-knob { display: none; }
+/* The booth shows the music slider instead of the knob */
+.booth-deck .tools-knob { display: none; }
 .booth-deck .tools-music-slider { display: block; }
-.booth-deck .tools-music-player { height: 152px; margin-top: 0; }
-/* Video and volume: the sound controls only */
-.booth-deck .tools-tabs, .booth-deck .tools-player-detail { display: none; }
-.booth-deck .tools-volume-rows { display: flex; flex-direction: column; gap: 8px; }
+.tools-volume-rows { display: flex; flex-direction: column; gap: 8px; }
 .tools-volume-name { flex: 0 1 120px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: #FFE040; }
 .booth-deck .tools-volume .vod-range { min-width: 60px; }
 /* Mute and Unmute differ in width; a fixed width keeps every player's slider the same length */
-.tools-volume-rows .vod-btn { min-width: 84px; }
+.tools-volume-rows .vod-btn { min-width: 76px; }
 .booth-monitor { display: flex; flex-direction: column; gap: 10px; }
 .booth-monitor-screen { position: relative; aspect-ratio: 1456 / 816; max-height: calc(100vh - 260px); background: #000; border: 2px solid #55557A; }
 .booth-deck .booth-monitor-screen { max-height: calc(60vh - 160px); }
@@ -1223,13 +1221,21 @@ body:has(.vod-crop-backdrop) .vod-audio {
   .tools.booth { height: auto; overflow: visible; }
   .booth-grid { grid-template-columns: minmax(0, 1fr); }
   .booth-column { overflow: visible; padding-bottom: 0; }
-  .booth-deck { flex-direction: column; max-height: none; }
-  .booth-deck > .booth-column, .booth-deck:not(.all-empty) > .booth-column.empty { flex: none; }
-  .booth-deck > .booth-column.empty { min-height: 32px; }
+  .booth-deck { max-height: none; }
   /* Stacked on a narrow window: one spacing between the two columns, not the grid gap plus the bottom padding */
   .booth-grid { gap: 0; }
   .booth-column-left { margin-bottom: 14px; }
   .booth-toolbar { margin: 0; }
+}
+/* Three narrow frames no longer fit on one line: the third wraps below instead of squeezing all of them */
+@media (max-width: 1380px) {
+  .booth-deck { flex-wrap: wrap; max-height: none; }
+}
+/* The booth stays side by side down to here; below it even two frames do not fit */
+@media (max-width: 700px) {
+  .booth-deck { flex-direction: column; }
+  .booth-deck > .booth-column, .booth-deck:not(.all-empty) > .booth-column.empty { flex: none; }
+  .booth-deck > .booth-column.empty { min-height: 32px; }
 }
 .tools-heading { margin: 0; font-size: 18px; color: #2ec4b6; letter-spacing: 1px; }
 .tools-subheading { margin: 0; font-size: 12px; line-height: 1.6; }
@@ -1249,6 +1255,15 @@ body:has(.vod-crop-backdrop) .vod-audio {
 .tools-tracker-grid { display: flex; flex-wrap: wrap; gap: 8px; }
 .tools-tracker-grid .item-btn.tools-picking { outline: 2px solid #2ec4b6; outline-offset: 2px; }
 /* Same rows as a player's tracker on the overlay: bosses, then eight items per row, centered */
+.tools-tracker-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+/* Pinned: no Pop out button; these frames stay narrow, and so does a column holding nothing else */
+/* Fixed panel widths must shrink with a small window, not widen the page */
+.booth-deck { contain: inline-size; }
+.booth-deck .tools-tracker-controls { display: none; }
+.booth-deck [data-panel-id="trackers"] { width: fit-content; max-width: 100%; }
+.booth-deck [data-panel-id="music"] { width: 400px; max-width: 100%; }
+.booth-deck [data-panel-id="videos"] { width: 430px; max-width: 100%; }
+.booth-deck > .booth-column:has(> .booth-panel-host):not(:has(> .booth-panel-host > :not([data-panel-id="trackers"], [data-panel-id="music"], [data-panel-id="videos"]))) { flex: 0 1 auto; }
 .tools-tracker-rows { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .tools-tracker-row { display: flex; justify-content: center; gap: 8px; }
 .tools-tracker-row-bosses { gap: 12px; }

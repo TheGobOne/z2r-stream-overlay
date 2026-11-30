@@ -86,7 +86,7 @@ export function TrackerTools({
 
 
   const controls = (inPopout: boolean) => (
-    <div className="tools-tracker-controls" style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+    <div className="tools-tracker-controls">
       {!inPopout && (
         <button type="button" className="vod-btn" onClick={(e) => void openPopout(onTop, e.currentTarget.ownerDocument.defaultView ?? window)}>
           Pop out

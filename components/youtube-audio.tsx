@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react"
+import { createPortal } from "react-dom"
 
 const VOLUME_KEY = "z2r-booth-music-volume"
 const DEFAULT_VOLUME = 30
@@ -106,7 +107,7 @@ function VolumeKnob({ value, onChange }: { value: number; onChange: (value: numb
 }
 
 /** Plays a YouTube playlist ID, or comma-joined video IDs, in a loop through a player kept out of view. */
-export function YouTubeAudio({ list }: { list: string }) {
+export function YouTubeAudio({ list, compactSlot }: { list: string; compactSlot: HTMLElement | null }) {
   const hostRef = useRef<HTMLDivElement>(null)
   const playerRef = useRef<MusicPlayer | null>(null)
   // Music only starts, or skips to another track, once Play or a skip button has been pressed
@@ -221,9 +222,9 @@ export function YouTubeAudio({ list }: { list: string }) {
     else player.playVideo()
   }
 
-  return (
-    <div className="vod-panel-section tools-music">
-      <div ref={hostRef} className="tools-music-engine" aria-hidden="true" />
+  // Drawn here and, while pinned, in the booth too: both drive the one player
+  const controls = (
+    <>
       <p className="tools-music-track">{track || (ready ? "Press Play to start." : "Loading the playlist...")}</p>
       <div className="vod-row">
         <button type="button" className="vod-btn" disabled={!ready} onClick={() => press("previous")}>
@@ -255,6 +256,14 @@ export function YouTubeAudio({ list }: { list: string }) {
           {error}
         </p>
       )}
+    </>
+  )
+
+  return (
+    <div className="vod-panel-section tools-music">
+      <div ref={hostRef} className="tools-music-engine" aria-hidden="true" />
+      {controls}
+      {compactSlot && createPortal(<div className="vod-panel-section">{controls}</div>, compactSlot)}
     </div>
   )
 }
