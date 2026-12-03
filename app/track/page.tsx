@@ -79,6 +79,8 @@ export default function TrackPage() {
       setError("Type the join code from the overlay's tools window")
       return
     }
+    // A different code is a different overlay; don't show the old one's state while joining
+    if (code !== new URLSearchParams(window.location.search).get("code")) setSnapshot(null)
     const gen = ++joinGenRef.current
     window.clearTimeout(retryRef.current)
     const old = clientRef.current

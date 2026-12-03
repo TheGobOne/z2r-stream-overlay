@@ -36,7 +36,9 @@ function isStyleNode(node: Node) {
 /** Renders children into the popup and keeps the overlay's stylesheets mirrored there. */
 export function ToolsWindowPortal({ win, children }: { win: Window; children: ReactNode }) {
   const [container, setContainer] = useState<HTMLElement | null>(null)
-  const [ready, setReady] = useState(() => isToolsPageReady(win))
+  const [readyWin, setReadyWin] = useState<Window | null>(() => (isToolsPageReady(win) ? win : null))
+  const ready = readyWin === win
+  const setReady = (value: boolean) => setReadyWin(value ? win : null)
 
   useEffect(() => {
     if (ready) return

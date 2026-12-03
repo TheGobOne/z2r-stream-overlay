@@ -69,11 +69,14 @@ export function restoreVodConfig(saved: unknown): VodConfig {
     !!crop && typeof crop === "object" &&
     ["x0", "y0", "x1", "y1"].every((k) => typeof crop[k] === "number" && crop[k] >= 0 && crop[k] <= 1) &&
     crop.x1 - crop.x0 >= MIN_CROP && crop.y1 - crop.y0 >= MIN_CROP
-  const videoId = str("videoId")
+  const platform = v.platform === "youtube" ? "youtube" : "twitch"
+  const rawId = str("videoId")
+  const idOk = rawId !== null && (platform === "youtube" ? YOUTUBE_VIDEO_ID.test(rawId) && rawId !== "videoseries" : /^\d{5,}$/.test(rawId))
+  const videoId = idOk ? rawId : null
   return {
     ...base,
     url: str("url") ?? base.url,
-    platform: v.platform === "youtube" ? "youtube" : "twitch",
+    platform,
     videoId,
     // A config is a video or a live channel, never both
     channel: videoId ? null : validChannel(str("channel")),
@@ -288,6 +291,7 @@ export function parseTwitchSource(input: string): TwitchSource | null {
     }
 
     const segments = url.pathname.split("/").filter(Boolean)
+    if (segments.slice(1).some((s) => /^clips?$/i.test(s))) return null
     const liveChannel =
       url.searchParams.get("channel") ?? (CHANNEL_SECOND.has(segments[0]?.toLowerCase() ?? "") ? segments[1] : segments[0])
     if (liveChannel && CHANNEL_NAME.test(liveChannel) && !RESERVED_PATHS.has(liveChannel.toLowerCase())) {
@@ -301,7 +305,7 @@ export function parseTwitchSource(input: string): TwitchSource | null {
 
 export type YouTubeSource = { kind: "vod"; videoId: string; startSeconds: number | null }
 
-const YOUTUBE_VIDEO_ID = /^[a-zA-Z0-9_-]{10,12}$/
+const YOUTUBE_VIDEO_ID = /^[a-zA-Z0-9_-]{11}$/
 
 /**
  * Accepts a youtube.com/watch?v=..., youtu.be/..., youtube.com/live/..., youtube.com/embed/...,
@@ -322,7 +326,7 @@ export function parseYouTubeSource(input: string): YouTubeSource | null {
     } else {
       return null
     }
-    if (!videoId || !YOUTUBE_VIDEO_ID.test(videoId)) return null
+    if (!videoId || videoId === "videoseries" || !YOUTUBE_VIDEO_ID.test(videoId)) return null
 
     const t = url.searchParams.get("t") ?? url.searchParams.get("start")
     return { kind: "vod", videoId, startSeconds: t ? parseTime(t) : null }

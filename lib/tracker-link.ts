@@ -52,6 +52,13 @@ const SERIALIZATION = "json"
 const MAX_TRACKERS = 8
 /** The signalling server normally answers in well under a second. */
 const PEER_OPEN_TIMEOUT_MS = 15_000
+/** A reconnect that hasn't opened by then is treated as failed so the next try is scheduled. */
+const RECONNECT_WATCHDOG_MS = 15_000
+/** At most this many "full" replies at once; further over-cap connections are closed straight away. */
+const MAX_FULL_REPLIES = 2
+const NEW_CONNECTIONS_PER_SECOND = 4
+/** A connection that sends this many invalid or dropped messages is closed. */
+const MAX_BAD_MESSAGES = 50
 
 const isStringArray = (v: unknown): v is string[] => Array.isArray(v) && v.every((s) => typeof s === "string")
 
@@ -169,8 +176,11 @@ const MAX_RECONNECT_MS = 60_000
 export async function hostTrackers(
   code: string,
   onAction: (action: TrackerAction) => void,
-  onCount: (count: number) => void,
+  /** `viewers` counts read-only joins (the OBS starting screen); `count` is helpers only. */
+  onCount: (count: number, viewers?: number) => void,
   onLost: (message: string) => void,
+  /** Checked before an action costs rate-limit tokens; invalid ones count against the sender. */
+  isValidAction: (action: unknown) => boolean = () => true,
 ): Promise<TrackerHost> {
   const peer = await createPeer(PEER_PREFIX + code)
   const connections = new Set<DataConnection>()
@@ -178,6 +188,11 @@ export async function hostTrackers(
   const pending = new Set<DataConnection>()
   let latest: TrackerSnapshot | null = null
   let stopped = false
+  const viewers = new Set<DataConnection>()
+  const report = () => onCount(connections.size - viewers.size, viewers.size)
+  let fullReplies = 0
+  let newTokens = NEW_CONNECTIONS_PER_SECOND
+  let newRefilledAt = Date.now()
 
   // A helper can't send more than its own share or the shared budget; extra actions are dropped
   let tokens = ACTIONS_PER_SECOND
@@ -187,14 +202,37 @@ export async function hostTrackers(
       conn.close()
       return
     }
+    const t = Date.now()
+    newTokens = Math.min(NEW_CONNECTIONS_PER_SECOND, newTokens + ((t - newRefilledAt) / 1000) * NEW_CONNECTIONS_PER_SECOND)
+    newRefilledAt = t
+    if (newTokens < 1) {
+      conn.close()
+      return
+    }
+    newTokens -= 1
     if (connections.size + pending.size >= MAX_TRACKERS) {
+      if (fullReplies >= MAX_FULL_REPLIES) {
+        conn.close()
+        return
+      }
+      fullReplies++
+      let released = false
+      const release = () => {
+        if (!released) fullReplies--
+        released = true
+      }
       conn.on("open", () => {
         conn.send({ kind: "full" } satisfies Message)
         window.setTimeout(() => conn.close(), 500)
       })
-      window.setTimeout(() => conn.close(), CONNECT_TIMEOUT_MS)
+      conn.on("close", release)
+      window.setTimeout(() => {
+        conn.close()
+        release()
+      }, CONNECT_TIMEOUT_MS)
       return
     }
+    const isViewer = (conn.metadata as { role?: string } | undefined)?.role === "viewer"
     pending.add(conn)
     const openTimer = window.setTimeout(() => {
       if (pending.delete(conn)) conn.close()
@@ -203,20 +241,26 @@ export async function hostTrackers(
       window.clearTimeout(openTimer)
       if (!pending.delete(conn) || stopped) return
       connections.add(conn)
-      onCount(connections.size)
+      if (isViewer) viewers.add(conn)
+      report()
       if (latest) conn.send({ kind: "snapshot", snapshot: latest } satisfies Message)
     })
     let own = ACTIONS_PER_SECOND_EACH
     let ownRefilledAt = Date.now()
+    let bad = 0
+    const reject = () => {
+      if (++bad >= MAX_BAD_MESSAGES) conn.close()
+    }
     conn.on("data", (data) => {
       const message = data as Message
-      if (message?.kind !== "action" || !connections.has(conn)) return
+      if (!connections.has(conn) || isViewer) return
+      if (message?.kind !== "action" || !isValidAction(message.action)) return reject()
       const now = Date.now()
       tokens = Math.min(ACTIONS_PER_SECOND, tokens + ((now - refilledAt) / 1000) * ACTIONS_PER_SECOND)
       refilledAt = now
       own = Math.min(ACTIONS_PER_SECOND_EACH, own + ((now - ownRefilledAt) / 1000) * ACTIONS_PER_SECOND_EACH)
       ownRefilledAt = now
-      if (tokens < 1 || own < 1) return
+      if (tokens < 1 || own < 1) return reject()
       tokens -= 1
       own -= 1
       onAction(message.action)
@@ -224,7 +268,8 @@ export async function hostTrackers(
     const drop = () => {
       window.clearTimeout(openTimer)
       pending.delete(conn)
-      if (connections.delete(conn)) onCount(connections.size)
+      viewers.delete(conn)
+      if (connections.delete(conn)) report()
     }
     conn.on("close", drop)
     conn.on("error", drop)
@@ -233,11 +278,17 @@ export async function hostTrackers(
   // Each failed attempt waits longer (5 s doubling to 60 s), so an outage can't turn into a tight loop.
   let retry: number | undefined
   let delay = RECONNECT_MS
+  let watchdog: number | undefined
   const reconnect = () => {
     if (stopped || peer.destroyed || !peer.disconnected) return
     try {
       peer.reconnect()
     } catch {}
+    // reconnect() can hang with no event; force the 'disconnected' path so the next try is scheduled
+    window.clearTimeout(watchdog)
+    watchdog = window.setTimeout(() => {
+      if (!stopped && !peer.destroyed && !peer.open && !peer.disconnected) peer.disconnect()
+    }, RECONNECT_WATCHDOG_MS)
   }
   const scheduleReconnect = () => {
     if (stopped || retry !== undefined) return
@@ -252,16 +303,19 @@ export async function hostTrackers(
   peer.on("open", () => {
     delay = RECONNECT_MS
     takenSince = null
+    window.clearTimeout(watchdog)
   })
   peer.on("disconnected", scheduleReconnect)
   const shutDown = () => {
     stopped = true
     window.clearTimeout(retry)
+    window.clearTimeout(watchdog)
     for (const conn of pending) conn.close()
     pending.clear()
     connections.clear()
+    viewers.clear()
     peer.destroy()
-    onCount(0)
+    onCount(0, 0)
   }
   peer.on("error", (error) => {
     if (stopped) return
@@ -304,9 +358,11 @@ export async function joinTracker(
   onClose: (full: boolean) => void,
   /** True while the link is interrupted (ICE "disconnected"); Chrome takes ~30 s before it closes for good. */
   onUnstable?: (unstable: boolean) => void,
+  /** "viewer" joins only to receive snapshots (the starting screen); the host doesn't count it as a helper. */
+  role?: "viewer",
 ): Promise<TrackerClient> {
   const peer = await createPeer()
-  const conn = peer.connect(PEER_PREFIX + code, { reliable: true, serialization: SERIALIZATION })
+  const conn = peer.connect(PEER_PREFIX + code, { reliable: true, serialization: SERIALIZATION, metadata: role ? { role } : undefined })
   await new Promise<void>((resolve, reject) => {
     const timer = window.setTimeout(() => {
       peer.destroy()

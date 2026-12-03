@@ -128,6 +128,7 @@ export function useChatCommands(runnerNames: string[], runnerCount: number, curr
       publish(IDLE_POLL)
     }
   }
+  const nextIdRef = useRef(0)
   const endNowRef = useRef(endNow)
   endNowRef.current = endNow
 
@@ -159,7 +160,6 @@ export function useChatCommands(runnerNames: string[], runnerCount: number, curr
     }
     let windowStart = 0
     let count = 0
-    let nextId = 0
     const recentToggles = new Map<string, number>()
     const chat = joinChat(
       clean,
@@ -169,7 +169,7 @@ export function useChatCommands(runnerNames: string[], runnerCount: number, curr
         if (!parsed) return
         if (parsed.modOnly && !message.privileged) {
           // Show it in the card so a command that seems to do nothing can be told apart from one that was refused
-          setLog((prev) => [{ id: nextId++, user: message.user, text: `${parsed.summary} (ignored: mods and the streamer only)` }, ...prev].slice(0, LOG_LENGTH))
+          setLog((prev) => [{ id: nextIdRef.current++, user: message.user, text: `${parsed.summary} (ignored: mods and the streamer only)` }, ...prev].slice(0, LOG_LENGTH))
           return
         }
         const now = Date.now()
@@ -178,7 +178,7 @@ export function useChatCommands(runnerNames: string[], runnerCount: number, curr
         if (key) {
           const last = recentToggles.get(key)
           if (last !== undefined && now - last < DUPLICATE_MS && !message.privileged) {
-            setLog((prev) => [{ id: nextId++, user: message.user, text: `${parsed.summary} (duplicate, ignored)` }, ...prev].slice(0, LOG_LENGTH))
+            setLog((prev) => [{ id: nextIdRef.current++, user: message.user, text: `${parsed.summary} (duplicate, ignored)` }, ...prev].slice(0, LOG_LENGTH))
             return
           }
           recentToggles.set(key, now)
@@ -195,7 +195,7 @@ export function useChatCommands(runnerNames: string[], runnerCount: number, curr
           if (pollRef.current.phase !== "voting") return
           castVote(message.user, action.runner)
         } else onActionRef.current(action)
-        setLog((prev) => [{ id: nextId++, user: message.user, text: parsed.summary }, ...prev].slice(0, LOG_LENGTH))
+        setLog((prev) => [{ id: nextIdRef.current++, user: message.user, text: parsed.summary }, ...prev].slice(0, LOG_LENGTH))
       },
       setStatus,
     )
@@ -216,6 +216,12 @@ export function useChatCommands(runnerNames: string[], runnerCount: number, curr
     validChannel: clean !== "",
     startPoll,
     endNow,
+    /** Drops a running vote or lock and the activity list, for a new race. Listening stays on. */
+    reset: () => {
+      votesRef.current = new Map()
+      publish(IDLE_POLL)
+      setLog([])
+    },
     setChannel: (value: string) => {
       setChannelState(value)
       write(CHANNEL_KEY, value)

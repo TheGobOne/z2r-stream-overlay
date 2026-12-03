@@ -104,7 +104,7 @@ export function MusicTools({ compactSlot }: { compactSlot: HTMLElement | null })
         createPortal(<p className="tools-hint">{embed ? "Spotify plays in the Music panel below." : "Load a playlist in the Music panel below."}</p>, compactSlot)}
       <p className="tools-hint tools-note">Viewers hear this if OBS captures this browser&apos;s sound. Copyrighted music can get a Twitch VOD muted.</p>
       {embed?.service === "spotify" && (
-        <p className="tools-hint tools-note">Only 30-second previews? Log in to Spotify in this browser. The volume knob works with YouTube playlists only.</p>
+        <p className="tools-hint tools-warn">Only 30-second previews? Log in to Spotify in this browser. The volume knob works with YouTube playlists only.</p>
       )}
     </section>
   )

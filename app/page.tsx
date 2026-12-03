@@ -8,7 +8,7 @@ import { assignPlace, PlaceBadge, type Place, type Placements } from "@/componen
 import { openToolsWindow, ToolsWindowPortal } from "@/components/tools-window"
 import { FourPlayerOverlay, type QuadOverlayHandle } from "@/components/four-player-overlay"
 import { SeriesPips } from "@/components/series-pips"
-import type { StartingData } from "@/lib/starting-screen"
+import { readStarting, writeStarting, type StartingData } from "@/lib/starting-screen"
 import { useChatCommands } from "@/lib/use-chat-commands"
 import { hostTrackers, newJoinCode, TrackerLinkError, type TrackerAction, type TrackerHost, type TrackerSnapshot } from "@/lib/tracker-link"
 import { fetchRace, parseRoom, type RacetimeRace, type RacetimeRunner } from "@/lib/racetime"
@@ -878,7 +878,7 @@ export default function StreamOverlay() {
 
   /** Resets everything per-race; runner/commentator counts and Max Rando stay as set up. */
   function clearOverlay() {
-    if (!(toolsWin ?? window).confirm("Clear names, videos, timer, badges and tracker icons? The series score stays.")) return
+    if (!(toolsWin ?? window).confirm("Clear names, videos, timer, badges, tracker icons, starting screen names and race info, the racetime room and any chat vote? The series score and music stay.")) return
     pauseBothVods()
     quadRef.current?.pauseAll()
     setLeftText("")
@@ -898,6 +898,12 @@ export default function StreamOverlay() {
     setPlacements(Array(4).fill(null))
     // A linked room would put the places straight back
     unlinkRacetime()
+    chat.reset()
+    // Both starting screens keep their title; names and race info are per race
+    for (const quad of [false, true]) {
+      const saved = readStarting(quad)
+      if (saved) writeStarting(quad, { ...saved, p1: "", p2: "", p3: "", p4: "", line: "" })
+    }
     restoredQuadRef.current = null
     setQuadNames([])
     setQuadNotDefeated(freshQuadSets(BOSSES.map((b) => b.id)))
@@ -924,6 +930,7 @@ export default function StreamOverlay() {
   const [trackerBusy, setTrackerBusy] = useState(false)
   const [trackerError, setTrackerError] = useState("")
   const [trackerCount, setTrackerCount] = useState(0)
+  const [trackerViewers, setTrackerViewers] = useState(0)
   const trackerHostRef = useRef<TrackerHost | null>(null)
   /** The starting screen's text, reported by its Booth panel and sent to the OBS starting screen with every snapshot. */
   const [startingData, setStartingData] = useState<StartingData | null>(null)
@@ -1142,15 +1149,17 @@ export default function StreamOverlay() {
     try {
       for (;;) {
         try {
-          const onCount = (n: number) => {
-            if (gen === shareGenRef.current) setTrackerCount(n)
+          const onCount = (n: number, v = 0) => {
+            if (gen !== shareGenRef.current) return
+            setTrackerCount(n)
+            setTrackerViewers(v)
           }
           const host = await hostTrackers(code, (action) => trackerActionRef.current(action), onCount, (message) => {
             if (trackerHostRef.current !== host) return
             trackerHostRef.current = null
             setTrackerSharing(false)
             setTrackerError(message)
-          })
+          }, isValidTrackerAction)
           if (gen !== shareGenRef.current) {
             host.stop()
             return
@@ -1190,6 +1199,7 @@ export default function StreamOverlay() {
   function stopTrackerSharing() {
     shareGenRef.current++
     setTrackerCount(0)
+    setTrackerViewers(0)
     setTrackerError("")
     shareBusyRef.current = false
     setTrackerBusy(false)
@@ -1372,7 +1382,7 @@ export default function StreamOverlay() {
       }
       const timer = savedTimer
       if (timer && Number.isFinite(timer.base)) {
-        const running = timer.phase === 1 && timer.startedAt
+        const running = timer.phase === 1 && Number.isFinite(timer.startedAt)
         const ms = running ? timer.base + (Date.now() - timer.startedAt) : timer.base
         timerAccRef.current = ms
         setTimerMs(ms)
@@ -2029,6 +2039,8 @@ export default function StreamOverlay() {
                     title: "Racetime.gg room",
                     node: (
               <RacetimeTools
+                // Remounts on Clear, so the pasted room link empties too
+                key={clearCount}
                 room={racetimeRoom}
                 summary={racetimeSummary}
                 error={racetimeError}
@@ -2049,6 +2061,7 @@ export default function StreamOverlay() {
                 busy={trackerBusy}
                 error={trackerError}
                 count={trackerCount}
+                viewers={trackerViewers}
                 onStart={() => startTrackerSharing()}
                 onStop={stopTrackerSharing}
                 onNewCode={makeNewTrackerCode}
@@ -2081,6 +2094,8 @@ export default function StreamOverlay() {
               <>
               {runnerCount === 2 ? (
                 <PlayerTools
+                  // Remounts on Clear, so a link typed but not loaded empties too
+                  key={clearCount}
                   id="duo-tools"
                   compactSlot={videoSlot}
                   players={(["left", "right"] as const).map((side) => ({
@@ -2133,6 +2148,8 @@ export default function StreamOverlay() {
                     title: "Starting screen",
                     node: (
                       <StartingScreenTools
+                        // Remounts on Clear, to read the emptied text
+                        key={clearCount}
                         quad={runnerCount !== 2}
                         runnerNames={runnerCount === 2 ? [leftText, rightText] : quadNames}
                         shareCode={trackerCode}

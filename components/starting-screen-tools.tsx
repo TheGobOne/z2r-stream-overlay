@@ -43,7 +43,7 @@ export function StartingScreenTools({ quad, runnerNames, shareCode, sharing, onS
   }, [quad])
 
   // OBS's browser source keeps its own storage, so it joins the overlay's share code and gets every edit live.
-  // The link never changes, so it is pasted into OBS once.
+  // The link holds the join code, so it stays the same until "New code" is pressed in Remote trackers; then copy it again.
   const [copied, setCopied] = useState(false)
   const obsUrl = loaded && shareCode ? `${window.location.origin}${quad ? "/starting-soon-quad" : "/starting-soon"}?live&code=${shareCode}` : ""
 
@@ -136,6 +136,7 @@ export function StartingScreenTools({ quad, runnerNames, shareCode, sharing, onS
         </div>
         <p className="tools-hint tools-note">Add as a browser source in your OBS</p>
         <p className="tools-hint tools-note">Edits show up there live while this overlay is open. Copying the link also turns on Remote trackers sharing, which carries them.</p>
+        <p className="tools-hint tools-note">If you press New code in Remote trackers, copy the OBS link again and paste it into OBS.</p>
       </div>
     </section>
   )

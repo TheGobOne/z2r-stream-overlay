@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, type ReactNode } from "react"
+import type { ReactNode } from "react"
 import type { PollView } from "@/lib/use-chat-commands"
 
 function clock(ms: number) {
@@ -10,12 +10,9 @@ function clock(ms: number) {
 
 /** The sound vote line: how to start one, the live count, or who is locked in and for how long. */
 function PollLine({ poll, players }: { poll: PollView; players: number }) {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    if (poll.phase === "idle") return
-    const timer = window.setInterval(() => setNow(Date.now()), 500)
-    return () => window.clearInterval(timer)
-  }, [poll.phase])
+  // use-chat-commands re-renders Home every 500 ms during a vote or lock, which keeps this ticking
+  // eslint-disable-next-line react-hooks/purity
+  const now = Date.now()
 
   if (poll.phase === "voting") {
     return (

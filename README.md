@@ -45,3 +45,13 @@ Overlay state, the timer and the join code are saved in `localStorage`, so a rel
 - Twitch may mute audio on VODs for copyrighted music.
 - Remote trackers use PeerJS's public signalling server to connect the two browsers. A tracker needs the overlay tab open.
 - Built with Next.js and TypeScript. Icons and the Zelda II font are in `public/`.
+
+## Hosting
+
+The site is GitHub Pages (static export), deployed by `.github/workflows/pages.yml` on every push to `main`. DNS for z2rrestream.app lives at Vercel, so do not delete that domain there. After a deploy, OBS may need "Refresh cache of current page" to load the new build.
+
+Repo secrets used at build time (names only):
+
+- `NEXT_PUBLIC_TURN_URLS`
+- `NEXT_PUBLIC_TURN_USERNAME`
+- `NEXT_PUBLIC_TURN_CREDENTIAL`

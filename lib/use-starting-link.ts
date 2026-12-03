@@ -41,6 +41,8 @@ export function useStartingLink(rawCode: string | null, onData: (data: StartingD
             client = null
             retry()
           },
+          undefined,
+          "viewer",
         )
         if (cancelled) joined.stop()
         else client = joined

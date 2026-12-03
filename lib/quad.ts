@@ -1,15 +1,15 @@
 import { frameInWindow, hasSource, type VodConfig, type VodFrameLayout, type WindowRect } from "@/lib/vod"
 
-// The 1456x816 stage is laid out on a 41x23 grid of bricks (each ~35.5px, near-square)
-// so every border and divider is exactly one whole brick thick.
+// The 1456x816 stage is laid out on a 41x23 grid of cells (each ~35.5px, near-square)
+// so every border and divider is exactly one whole cell (about 35.5px) thick.
 export const STAGE_WIDTH = 1456
 export const STAGE_HEIGHT = 816
-export const BRICK_COLS = 41
-export const BRICK_ROWS = 23
+const BRICK_COLS = 41
+const BRICK_ROWS = 23
 export const BRICK_W = STAGE_WIDTH / BRICK_COLS
 export const BRICK_H = STAGE_HEIGHT / BRICK_ROWS
 
-// Exactly four bricks wide so each tracker lines up with the brick columns above and below it.
+// Exactly four grid cells (about 142px) wide so each tracker lines up with the grid columns above and below it.
 export const QUAD_TRACKER_WIDTH = 4 * BRICK_W
 
 function brickRect(col: number, row: number, cols: number, rows: number): WindowRect {
@@ -70,7 +70,7 @@ function buildLayout(
 function buildRailLayout(windows: WindowRect[], rails: { left: WindowRect; right: WindowRect }): GridLayout {
   return {
     count: windows.length,
-    // The windows sit directly on the bricks, so each one is its own black backing cell.
+    // The windows sit directly on the stage background, so each one is its own black backing cell.
     cells: windows,
     windows,
     trackerSides: windows.map(() => "right"),
@@ -83,7 +83,7 @@ function buildRailLayout(windows: WindowRect[], rails: { left: WindowRect; right
 
 // Wide Quad: four 4:3 windows in the middle with a black rail on each side. Each rail holds two
 // runners' name and trackers (P1/P3 left, P2/P4 right) around a block of race info on the left and
-// commentary, tracking and the timer on the right. The spacing is tighter than a brick so that the
+// commentary, tracking and the timer on the right. The spacing is tighter than a 35.5px grid cell so that the
 // rails stay wide enough for the six-icon tracker rows.
 const RAIL_WIDTH = 207
 const RAIL_GAP = 20

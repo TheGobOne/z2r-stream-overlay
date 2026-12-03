@@ -142,34 +142,12 @@ export async function fetchRace(room: string): Promise<RacetimeRace> {
 function locateRunner(text: string, candidates: string[]): number {
   for (const raw of candidates) {
     const key = raw.replace(/\(.*?\)/g, "").toLowerCase().replace(/[^a-z0-9]/g, "")
-    for (let len = key.length; len >= 5; len--) {
+    if (!key) continue
+    // Short keys match exactly; longer ones shorten down to 5 characters
+    for (let len = key.length; len >= Math.min(5, key.length); len--) {
       const at = text.indexOf(key.slice(0, len))
       if (at >= 0) return at
     }
   }
   return -1
-}
-
-/**
- * Where each name appears in `line` as a whole word, or -1. Longer names claim their spot first,
- * so "bob" can't match inside "bobby".
- */
-export function findNames(line: string, names: string[]): number[] {
-  const at = names.map(() => -1)
-  const taken: [number, number][] = []
-  const longestFirst = names.map((_, i) => i).sort((a, b) => names[b].length - names[a].length)
-  for (const i of longestFirst) {
-    const name = names[i]
-    if (!name) continue
-    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-    for (const match of line.matchAll(new RegExp(`(^|[^a-z0-9_])(${escaped})(?=$|[^a-z0-9_])`, "g"))) {
-      const start = (match.index ?? 0) + match[1].length
-      const end = start + name.length
-      if (taken.some(([s, e]) => start < e && end > s)) continue
-      taken.push([start, end])
-      at[i] = start
-      break
-    }
-  }
-  return at
 }

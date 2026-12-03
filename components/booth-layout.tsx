@@ -108,6 +108,7 @@ export function BoothLayout({ panels }: { panels: BoothPanelDef[] }) {
   const idsKey = hostIds.join("|")
   const [layout, setLayout] = useState<Layout>(DEFAULT_LAYOUT)
   const [loaded, setLoaded] = useState(false)
+  const [resetArmed, setResetArmed] = useState(false)
   const [dragId, setDragId] = useState<string | null>(null)
   const [drop, setDrop] = useState<{ zone: Zone; index: number } | null>(null)
   const zones = useRef<Partial<Record<Zone, HTMLDivElement | null>>>({})
@@ -335,8 +336,21 @@ export function BoothLayout({ panels }: { panels: BoothPanelDef[] }) {
         <button type="button" className="vod-btn" disabled={boothCount === 0} onClick={autoArrange} title="Fit the booth's panels into even columns">
           Auto arrange
         </button>
-        <button type="button" className="vod-btn" onClick={() => setLayout(buildLayout({}, ids, compact))} title="Put every panel back where it started">
-          Reset layout
+        <button
+          type="button"
+          className="vod-btn"
+          onClick={() => {
+            if (!resetArmed) {
+              setResetArmed(true)
+              return
+            }
+            setResetArmed(false)
+            setLayout(buildLayout({}, ids, compact))
+          }}
+          onBlur={() => setResetArmed(false)}
+          title="Put every panel back where it started"
+        >
+          {resetArmed ? "Click again to reset" : "Reset layout"}
         </button>
       </div>
       <div className={`booth-area${dragId ? " dragging" : ""}`} onDragOver={onDragOver} onDrop={onDrop}>

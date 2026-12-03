@@ -126,6 +126,7 @@ export function YouTubeAudio({ list, compactSlot }: { list: string; compactSlot:
     const win = host?.ownerDocument.defaultView as ApiWindow | null | undefined
     if (!host || !win) return
     let cancelled = false
+    let created: { destroy(): void } | null = null
     const mount = host.ownerDocument.createElement("div")
     host.replaceChildren(mount)
 
@@ -178,6 +179,7 @@ export function YouTubeAudio({ list, compactSlot }: { list: string; compactSlot:
             },
           },
         })
+        created = player
       })
       .catch((err) => {
         console.error(err)
@@ -187,7 +189,7 @@ export function YouTubeAudio({ list, compactSlot }: { list: string; compactSlot:
     return () => {
       cancelled = true
       try {
-        playerRef.current?.destroy()
+        created?.destroy()
       } catch {}
       playerRef.current = null
       host.replaceChildren()
