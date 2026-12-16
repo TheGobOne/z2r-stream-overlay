@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { ArcadeSky } from "@/components/arcade-decor"
+import { StartingCountdown } from "@/components/starting-countdown"
 import { useFitFontSize } from "@/lib/use-fit-font"
 import { useStartingLink } from "@/lib/use-starting-link"
 import { preload } from "react-dom"
@@ -12,7 +13,7 @@ const OVERLAY_KEY = "z2r-overlay-state"
 const STAGE_W = 1456
 const STAGE_H = 816
 
-type Saved = { p1: string; p2: string; p3: string; p4: string; line: string; title: string }
+type Saved = { p1: string; p2: string; p3: string; p4: string; line: string; title: string; endsAt?: number }
 type Slot = "p1" | "p2" | "p3" | "p4"
 
 const SLOTS: { key: Slot; tag: string; color: string; x: number; y: number }[] = [
@@ -43,6 +44,7 @@ function readSaved(): Saved {
     p4: pick("p4", ""),
     line: params.get("line") ?? saved.line ?? "",
     title: params.get("title") ?? saved.title ?? "STARTING SOON",
+    endsAt: saved.endsAt,
   }
 }
 
@@ -143,6 +145,7 @@ export default function StartingSoonQuadPage() {
           transform: translate(-50%, -50%); z-index: 2; padding: 4px 10px 6px;
           font-size: 22px; line-height: 1; color: #FFE040; background: #000; box-shadow: 0 0 0 2px #FFE040;
         }
+        .ss-count { left: 0; width: ${STAGE_W}px; top: 104px; text-align: center; font-size: 30px; letter-spacing: 6px; color: #fff; }
         .ss-line { left: 0; width: ${STAGE_W}px; top: 748px; font-size: 24px; letter-spacing: 3px; text-align: center; color: #FFE040; }
         .ss-line .ss-input { font-size: 24px; letter-spacing: 3px; }
         .ss-frame { background: var(--c); clip-path: polygon(6px 0, calc(100% - 6px) 0, calc(100% - 6px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 6px), 0 calc(100% - 6px), 0 6px, 6px 6px); }
@@ -154,6 +157,8 @@ export default function StartingSoonQuadPage() {
         <div className="ss-title">
           <input className="ss-input" value={data.title} onChange={(e) => set("title")(e.target.value)} spellCheck={false} aria-label="Title" />
         </div>
+
+        <StartingCountdown endsAt={data.endsAt} />
 
         {SLOTS.map((slot) => (
           <Fragment key={slot.key}>

@@ -86,7 +86,10 @@ function isSnapshot(value: unknown): value is TrackerSnapshot {
 function isStartingData(value: unknown): value is StartingData {
   if (!value || typeof value !== "object") return false
   const d = value as Record<string, unknown>
-  return ["p1", "p2", "p3", "p4", "line", "title"].every((k) => typeof d[k] === "string" && (d[k] as string).length <= 200)
+  return (
+    ["p1", "p2", "p3", "p4", "line", "title"].every((k) => typeof d[k] === "string" && (d[k] as string).length <= 200) &&
+    (d.endsAt === undefined || (typeof d.endsAt === "number" && Number.isFinite(d.endsAt)))
+  )
 }
 // No 0/O or 1/I, so a code read aloud or off a stream is hard to get wrong
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"

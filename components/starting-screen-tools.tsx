@@ -21,6 +21,7 @@ export function StartingScreenTools({ quad, runnerNames, shareCode, sharing, onS
   const slots = quad ? (["p1", "p2", "p3", "p4"] as const) : (["p1", "p2"] as const)
   const [data, setData] = useState<StartingData>({ p1: "", p2: "", p3: "", p4: "", line: "", title: "STARTING SOON" })
   const [loaded, setLoaded] = useState(false)
+  const [minutes, setMinutes] = useState("10")
 
   // Load this screen's saved text; a screen never saved before starts from the overlay's runner names
   useEffect(() => {
@@ -113,6 +114,32 @@ export function StartingScreenTools({ quad, runnerNames, shareCode, sharing, onS
           autoComplete="off"
           onChange={(e) => update({ line: e.target.value })}
         />
+        <label className="vod-label" htmlFor="tools-starting-minutes">
+          Countdown (minutes)
+        </label>
+        <div className="vod-row">
+          <input
+            id="tools-starting-minutes"
+            className="vod-input"
+            type="number"
+            min={1}
+            max={999}
+            value={minutes}
+            disabled={!loaded}
+            onChange={(e) => setMinutes(e.target.value)}
+          />
+          <button
+            type="button"
+            className="vod-btn"
+            disabled={!loaded || !(Number(minutes) > 0)}
+            onClick={() => update({ endsAt: Date.now() + Math.min(Number(minutes), 999) * 60_000 })}
+          >
+            Start
+          </button>
+          <button type="button" className="vod-btn" disabled={!data.endsAt} onClick={() => update({ endsAt: 0 })}>
+            Clear
+          </button>
+        </div>
         <div className="vod-row">
           <button
             type="button"

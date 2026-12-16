@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { ArcadeSky } from "@/components/arcade-decor"
+import { StartingCountdown } from "@/components/starting-countdown"
 import { useFitFontSize } from "@/lib/use-fit-font"
 import { useStartingLink } from "@/lib/use-starting-link"
 import { preload } from "react-dom"
@@ -12,7 +13,7 @@ const OVERLAY_KEY = "z2r-overlay-state"
 const STAGE_W = 1456
 const STAGE_H = 816
 
-type Saved = { p1: string; p2: string; line: string; title: string }
+type Saved = { p1: string; p2: string; line: string; title: string; endsAt?: number }
 
 function readSaved(): Saved {
   const params = new URLSearchParams(window.location.search)
@@ -30,6 +31,7 @@ function readSaved(): Saved {
     p2: params.get("p2") ?? saved.p2 ?? overlay.rightText ?? "",
     line: params.get("line") ?? saved.line ?? "",
     title: params.get("title") ?? saved.title ?? "STARTING SOON",
+    endsAt: saved.endsAt,
   }
 }
 
@@ -47,7 +49,7 @@ export default function StartingSoonPage() {
   const [live, setLive] = useState(false)
   // ?code= joins the overlay's share code so edits made in the Booth arrive live, even in OBS's own browser
   const [code, setCode] = useState<string | null>(null)
-  useStartingLink(code, (d) => setData({ p1: d.p1, p2: d.p2, line: d.line, title: d.title }))
+  useStartingLink(code, (d) => setData({ p1: d.p1, p2: d.p2, line: d.line, title: d.title, endsAt: d.endsAt }))
 
   useEffect(() => {
     setData(readSaved())
@@ -113,6 +115,7 @@ export default function StartingSoonPage() {
         .ss-vs { left: 0; width: ${STAGE_W}px; text-align: center; font-size: 56px; color: #FF50D0; top: 376px; line-height: 1; }
         .ss-line { left: 0; width: ${STAGE_W}px; top: 600px; font-size: 30px; letter-spacing: 3px; text-align: center; color: #fff; }
         .ss-line .ss-input { font-size: 30px; letter-spacing: 3px; }
+        .ss-count { left: 0; width: ${STAGE_W}px; top: 530px; text-align: center; font-size: 56px; letter-spacing: 6px; color: #FFE040; }
         .ss-press { left: 0; width: ${STAGE_W}px; top: 700px; text-align: center; font-size: 26px; color: #30E0FF; letter-spacing: 4px; animation: ss-blink 1.2s steps(2, jump-none) infinite; }
         @keyframes ss-blink { 0% { opacity: 1; } 50% { opacity: 0; } 100% { opacity: 1; } }
         .ss-frame { background: var(--c); clip-path: polygon(6px 0, calc(100% - 6px) 0, calc(100% - 6px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 6px), 0 calc(100% - 6px), 0 6px, 6px 6px); }
@@ -165,6 +168,8 @@ export default function StartingSoonPage() {
         </div>
 
         <div className="ss-vs">VS</div>
+
+        <StartingCountdown endsAt={data.endsAt} />
 
         <div className="ss-line">
           <input className="ss-input" value={data.line} onChange={set("line")} placeholder="RACE INFO" spellCheck={false} aria-label="Race info" />
