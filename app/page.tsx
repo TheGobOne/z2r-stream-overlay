@@ -615,6 +615,7 @@ export default function StreamOverlay() {
     if (timerPhaseRef.current !== 1) {
       if (!justStarted) return
       timerAccRef.current = elapsed
+      timerStartRef.current = now // the phase effect won't rerun if the clock was already running
       setTimerPhase(1)
       if (linkVodsToTimer) {
         if (runnerCount !== 2) quadRef.current?.playAll()
@@ -660,14 +661,17 @@ export default function StreamOverlay() {
       if (room !== racetimeRoom) {
         clearTrackers()
         resetSeries()
-        setTimerPhase(0)
-        timerAccRef.current = 0
-        timerStartRef.current = 0
-        setTimerMs(0)
-        saveTimer(0)
       }
-      // Every import: places are re-read from the room below, and manual places no longer stick (racetimeManualRef resets)
+      // Every import: places and the clock are re-read from the room below, and manual places no longer stick (racetimeManualRef resets)
       setPlacements(Array(4).fill(null))
+      const wasRunning = timerPhaseRef.current === 1
+      setTimerPhase(0)
+      // The ref only catches up on the next render; syncRace below must already see a stopped clock
+      timerPhaseRef.current = 0
+      timerAccRef.current = 0
+      timerStartRef.current = 0
+      setTimerMs(0)
+      saveTimer(0)
       // Only while linked: after an unlink the slots may hold other people's names
       const shown = runnerCount === 2 ? [leftText, rightText] : quadNames
       keptNamesRef.current = new Map(
@@ -687,7 +691,6 @@ export default function StreamOverlay() {
         applyRunnerCount(wanted as 3 | 4)
         return
       }
-      const wasRunning = timerPhaseRef.current === 1
       applyRunners(race.runners)
       syncRace(race)
       // Re-importing mid-race reloads the live channels; with the clock already running nothing else restarts them
