@@ -497,6 +497,11 @@ export default function StreamOverlay() {
       localStorage.setItem(SERIES_KEY, JSON.stringify({ bestOf, wins, awarded: [...seriesAwardedRef.current] }))
     } catch {}
   }
+  function resetSeries() {
+    seriesAwardedRef.current = new Set()
+    setSeriesWins([0, 0, 0, 0])
+    saveSeries(seriesBestOf, [0, 0, 0, 0])
+  }
   function changeSeriesWins(runner: number, value: number) {
     setSeriesWins((prev) => {
       const next = prev.map((w, i) => (i === runner ? value : w))
@@ -651,8 +656,18 @@ export default function StreamOverlay() {
         setRacetimeError("Nobody has joined that room yet")
         return
       }
-      if (room !== racetimeRoom && !(toolsWin ?? window).confirm("Importing a new room clears the tracker (bosses, items and badges). Continue?")) return
-      if (room !== racetimeRoom) clearTrackers()
+      if (room !== racetimeRoom && !(toolsWin ?? window).confirm("Importing a new room clears the tracker (bosses, items and badges), the 1st/DNF places, the timer and the series score. Continue?")) return
+      if (room !== racetimeRoom) {
+        clearTrackers()
+        resetSeries()
+        setTimerPhase(0)
+        timerAccRef.current = 0
+        timerStartRef.current = 0
+        setTimerMs(0)
+        saveTimer(0)
+      }
+      // Every import: places are re-read from the room below, and manual places no longer stick (racetimeManualRef resets)
+      setPlacements(Array(4).fill(null))
       // Only while linked: after an unlink the slots may hold other people's names
       const shown = runnerCount === 2 ? [leftText, rightText] : quadNames
       keptNamesRef.current = new Map(
@@ -878,7 +893,7 @@ export default function StreamOverlay() {
 
   /** Resets everything per-race; runner/commentator counts and Max Rando stay as set up. */
   function clearOverlay() {
-    if (!(toolsWin ?? window).confirm("Clear names, videos, timer, badges, tracker icons, starting screen names and race info, the racetime room and any chat vote? The series score and music stay.")) return
+    if (!(toolsWin ?? window).confirm("Clear names, videos, timer, badges, tracker icons, starting screen names and race info, the racetime room any chat vote and the series score? Music stays.")) return
     pauseBothVods()
     quadRef.current?.pauseAll()
     setLeftText("")
@@ -910,7 +925,7 @@ export default function StreamOverlay() {
     setQuadNotCollected(freshQuadSets(ITEMS.map((i) => i.id)))
     setMarkedOff(new Set())
     setMarkedBossesOff(new Set())
-    // The series score stays: clearing between games of a best-of must keep it (Series score panel resets it)
+    resetSeries()
     setVods({ left: createVodConfig(), right: createVodConfig() })
     setClearCount((n) => n + 1)
     setTimerPhase(0)
@@ -2027,9 +2042,7 @@ export default function StreamOverlay() {
                 onChange={changeSeriesWins}
                 onReset={() => {
                   if (!(toolsWin ?? window).confirm("Set every series score to 0?")) return
-                  seriesAwardedRef.current = new Set()
-                  setSeriesWins([0, 0, 0, 0])
-                  saveSeries(seriesBestOf, [0, 0, 0, 0])
+                  resetSeries()
                 }}
               />
                     ),
