@@ -113,9 +113,9 @@ export default function StartingSoonPage() {
         .ss-name { width: 520px; height: 90px; display: flex; align-items: center; }
         .ss-name .ss-input { line-height: 90px; letter-spacing: 3px; }
         .ss-vs { left: 0; width: ${STAGE_W}px; text-align: center; font-size: 56px; color: #FF50D0; top: 376px; line-height: 1; }
-        .ss-line { left: 0; width: ${STAGE_W}px; top: 600px; font-size: 30px; letter-spacing: 3px; text-align: center; color: #fff; }
+        .ss-line { left: 0; width: ${STAGE_W}px; top: 628px; font-size: 30px; letter-spacing: 3px; text-align: center; color: #fff; }
         .ss-line .ss-input { font-size: 30px; letter-spacing: 3px; }
-        .ss-count { left: 0; width: ${STAGE_W}px; top: 530px; text-align: center; font-size: 56px; letter-spacing: 6px; color: #FFE040; }
+        .ss-count { left: 0; width: ${STAGE_W}px; top: 524px; text-align: center; font-size: 52px; letter-spacing: 6px; color: #FFE040; }
         .ss-press { left: 0; width: ${STAGE_W}px; top: 700px; text-align: center; font-size: 26px; color: #30E0FF; letter-spacing: 4px; animation: ss-blink 1.2s steps(2, jump-none) infinite; }
         @keyframes ss-blink { 0% { opacity: 1; } 50% { opacity: 0; } 100% { opacity: 1; } }
         .ss-frame { background: var(--c); clip-path: polygon(6px 0, calc(100% - 6px) 0, calc(100% - 6px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 6px), 0 calc(100% - 6px), 0 6px, 6px 6px); }
